@@ -4,7 +4,7 @@ import { requestUserId } from "@/lib/mobileAuth";
 import { prisma } from "@/lib/prisma";
 import { getEdition, LEGACY_PLAN_ID } from "@/lib/catalog";
 import { getEffectivePlan } from "@/lib/settings";
-import { hasEditionAccess } from "@/lib/access";
+import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { rateLimit } from "@/lib/rateLimit";
 import { cancelInvoice, createInvoice, qpayConfigured, type QPayInvoice } from "@/lib/qpay";
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   } catch {}
   const plan = await getEffectivePlan(planId);
   if (!plan) return NextResponse.json({ error: "Төлөвлөгөө олдсонгүй" }, { status: 404 });
-  if (hasEditionAccess(plan.editionId, await userAccessScope(userId))) return NextResponse.json({ paid: true });
+  if (ownsEdition(plan.editionId, await userAccessScope(userId))) return NextResponse.json({ paid: true });
 
   const pendingKey = `${userId}:${plan.editionId}`;
   let request = await prisma.paymentRequest.findUnique({ where: { pendingKey } });

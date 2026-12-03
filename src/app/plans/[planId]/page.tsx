@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getEdition, LEGACY_EDITION_ID } from "@/lib/catalog";
 import { getEffectivePlan } from "@/lib/settings";
-import { hasEditionAccess } from "@/lib/access";
+import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -30,7 +30,7 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
   let pendingRequest = false;
   if (userId) {
     try {
-      hasPaid = hasEditionAccess(edition.id, await userAccessScope(userId));
+      hasPaid = ownsEdition(edition.id, await userAccessScope(userId));
       if (!hasPaid) {
         const req = await prisma.paymentRequest.findFirst({
           where: { userId, editionId: edition.id, status: "PENDING", provider: "MANUAL" },

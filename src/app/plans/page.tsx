@@ -1,7 +1,7 @@
 import { PlanLink } from "@/components/PlansProvider";
 import { auth } from "@/lib/auth";
 import { EXAM_PLANS, getEdition } from "@/lib/catalog";
-import { hasEditionAccess } from "@/lib/access";
+import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { getPlanPrices } from "@/lib/settings";
 
@@ -20,7 +20,7 @@ export default async function PlansPage() {
     <div className="mt-8 grid gap-5 sm:grid-cols-2">
       {EXAM_PLANS.map((plan) => {
         const edition = getEdition(plan.editionId)!;
-        const owned = hasEditionAccess(edition.id, access);
+        const owned = ownsEdition(edition.id, access);
         return <article key={plan.id} className="rounded-2xl border border-indigo-200 bg-white p-6 dark:border-indigo-400/25 dark:bg-white/[0.03]">
           <p className="text-sm text-zinc-500">{edition.examTitle}</p><h2 className="mt-2 text-xl font-bold">{plan.title}</h2>
           <p className="mt-5 text-4xl font-extrabold">{(prices[plan.id] ?? plan.price).toLocaleString("mn-MN")}<span className="text-xl">₮</span></p>

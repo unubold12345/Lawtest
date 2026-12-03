@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyAdmin } from "@/lib/notify";
 import { getPlan, getEdition, LEGACY_PLAN_ID } from "@/lib/catalog";
 import { getEffectivePlan } from "@/lib/settings";
-import { hasEditionAccess } from "@/lib/access";
+import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 
 export async function GET(req: Request) {
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (!userId) return NextResponse.json({ error: "Нэвтрэх шаардлагатай" }, { status: 401 });
   const plan = getPlan(new URL(req.url).searchParams.get("planId") || LEGACY_PLAN_ID);
   if (!plan) return NextResponse.json({ error: "Төлөвлөгөө олдсонгүй" }, { status: 404 });
-  const hasPaid = hasEditionAccess(plan.editionId, await userAccessScope(userId));
+  const hasPaid = ownsEdition(plan.editionId, await userAccessScope(userId));
   const request = await prisma.paymentRequest.findFirst({
     where: { userId, editionId: plan.editionId }, orderBy: { createdAt: "desc" },
     select: { id: true, status: true, createdAt: true, planId: true, editionId: true, amount: true, provider: true },
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   }
   const plan = await getEffectivePlan(planId); // admin-set price, snapshotted on the request
   if (!plan) return NextResponse.json({ error: "Төлөвлөгөө олдсонгүй" }, { status: 404 });
-  if (hasEditionAccess(plan.editionId, await userAccessScope(userId))) return NextResponse.json({ paid: true });
+  if (ownsEdition(plan.editionId, await userAccessScope(userId))) return NextResponse.json({ paid: true });
   const existing = await prisma.paymentRequest.findFirst({
     where: { userId, editionId: plan.editionId, status: "PENDING" }, orderBy: { createdAt: "desc" },
   });

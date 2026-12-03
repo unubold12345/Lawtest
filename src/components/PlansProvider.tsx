@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
-import { hasEditionAccess } from "@/lib/access";
+import { ownsEdition } from "@/lib/access";
 import { EXAM_PLANS, getEdition, getPlan, LEGACY_EDITION_ID, LEGACY_PLAN_ID, type ExamPlan } from "@/lib/catalog";
 import dynamic from "next/dynamic";
 
@@ -114,7 +114,7 @@ export default function PlansProvider({ children, prices = {} }: { children: Rea
           <p className="max-w-2xl text-sm leading-7 text-zinc-500">Эрх бүр зөвхөн сонгосон шалгалт, оны хувилбарт үйлчилнэ. Бусад төрлийн шалгалт болон шинэ оны хувилбар тусдаа төлөвлөгөөтэй.</p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">{EXAM_PLANS.map((item) => {
             const edition = getEdition(item.editionId)!;
-            const owned = hasEditionAccess(edition.id, user || {});
+            const owned = ownsEdition(edition.id, user || {});
             return <article key={item.id} className="rounded-2xl border border-indigo-200 p-5 dark:border-indigo-400/25">
               <p className="text-sm text-zinc-500">{edition.examTitle}</p><h3 className="mt-2 text-xl font-bold">{item.title}</h3>
               <p className="mt-5 text-3xl font-extrabold">{(prices[item.id] ?? item.price).toLocaleString("mn-MN")}₮</p><p className="mt-2 text-xs leading-5 text-zinc-500">Нэг удаагийн төлбөр · Энэ хувилбарт хугацаагүй</p>

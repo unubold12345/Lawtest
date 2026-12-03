@@ -18,6 +18,16 @@ export function hasEditionAccess(editionId: string, opts: AccessScope): boolean 
   return editionId === LEGACY_EDITION_ID && (!!opts.paidAt || opts.hasPaid === true);
 }
 
+// Purchase state, used by checkout: has this account bought the edition?
+// The ADMIN role opens all content but is not a purchase, so admins still see the
+// checkout (e.g. to test payments). Session `hasPaid` is ignored for admins because
+// it is forced true by the role.
+export function ownsEdition(editionId: string, opts: AccessScope): boolean {
+  if (opts.role !== "ADMIN") return hasEditionAccess(editionId, opts);
+  if (!getEdition(editionId)) return false;
+  return !!opts.editionIds?.includes(editionId) || (editionId === LEGACY_EDITION_ID && !!opts.paidAt);
+}
+
 export function isFreeCategory(category: string | null | undefined): boolean {
   return (category || "") === FREE_CATEGORY;
 }
