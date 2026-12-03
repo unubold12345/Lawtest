@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import TermsModal from "@/components/TermsModal";
+import Seal from "@/components/Seal";
+import { primaryButton } from "@/components/PlanPass";
 
 type Deeplink = { name: string; description: string; logo: string; link: string };
 type Invoice = { qrImage: string; qrText: string; shortUrl: string | null; urls: Deeplink[] };
@@ -25,7 +27,7 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
     if (doneRef.current) return;
     doneRef.current = true;
     setPaid(true);
-    setTimeout(() => { if (onPaid) onPaid(); else window.location.reload(); }, 1200);
+    setTimeout(() => { if (onPaid) onPaid(); else window.location.reload(); }, 1800);
   }, [onPaid]);
 
   const check = useCallback(async (manual = false) => {
@@ -79,48 +81,73 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
     }
   };
 
-  const priceFmt = new Intl.NumberFormat("mn-MN").format(invoiceAmount ?? amount);
+  const priceFmt = (invoiceAmount ?? amount).toLocaleString("mn-MN");
 
   if (!authed) {
     return (
-      <Link
-        href={`/login?next=${encodeURIComponent(`/plans/${planId}`)}`}
-        className="flex w-full items-center justify-center rounded-full bg-indigo-600 px-4 py-3 text-center text-[14px] sm:text-base font-medium text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-400 dark:hover:to-violet-400 min-h-[48px]"
-      >
-        Нэвтэрч ороод QPay-ээр төлөх →
-      </Link>
+      <div>
+        <p className="text-[14px] leading-6 text-zinc-600 dark:text-zinc-400">Төлбөр төлөхийн тулд эхлээд нэвтэрнэ үү. Нэвтэрсний дараа энэ хуудас руу буцаж ирнэ.</p>
+        <Link href={`/login?next=${encodeURIComponent(`/plans/${planId}`)}`} className={`${primaryButton} mt-4`}>Нэвтрэх</Link>
+      </div>
     );
   }
 
   if (paid) {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-center dark:border-emerald-400/30 dark:bg-emerald-400/10" role="status">
-        <p className="text-2xl text-emerald-600 dark:text-emerald-400">✓</p>
-        <p className="font-semibold text-emerald-700 dark:text-emerald-300">Төлбөр амжилттай — эрх нээгдлээ</p>
+      <div>
+        <Steps stage={3} />
+        <div role="status" className="mt-6 flex flex-col items-center py-4 text-center">
+          <Seal id="qpay-paid" animate className="h-32 w-32 text-seal" />
+          <p className="mt-4 text-[18px] font-bold">Эрх нээгдлээ</p>
+          <p className="mt-1 text-[14px] text-zinc-600 dark:text-zinc-400">Төлбөр орлоо. Хуудас шинэчлэгдэж байна…</p>
+        </div>
       </div>
     );
   }
 
   if (invoice) {
+    const hasApps = invoice.urls.length > 0;
     return (
-      <div className="space-y-4">
-        <div className="flex flex-col gap-4">
-          {/* Every bank/wallet app QPay returned for this invoice (like qpay.mn/q). Per QPay docs the
-              deeplinks are used exactly as received — never built or edited here. Phones: first. */}
-          {invoice.urls.length > 0 && (
-            <section aria-labelledby="qpay-wallets" className="order-1 sm:order-2 rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-white/15 dark:bg-white/[0.03]">
-              <h3 id="qpay-wallets" className="text-[13px] sm:text-sm font-semibold">Банк, хэтэвч сонгох</h3>
-              <p className="mt-0.5 text-[11px] sm:text-xs text-zinc-500">Утсан дээрх апп-аа сонгоход төлбөр шууд нээгдэнэ.</p>
-              <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6">
+      <div>
+        <Steps stage={2} />
+
+        <div role="status" className="mt-5 flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 dark:bg-amber-400/10">
+          <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75 motion-safe:animate-ping" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold text-amber-900 dark:text-amber-100">Төлбөр хүлээж байна</p>
+            <p className="text-[12.5px] leading-5 text-amber-800/80 dark:text-amber-200/70">Төлсний дараа эрх автоматаар нээгдэнэ.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void check(true)}
+            disabled={checking}
+            className="min-h-10 shrink-0 rounded-full border border-amber-300 bg-white px-4 text-[13px] font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-300/30 dark:bg-transparent dark:text-amber-100 dark:hover:bg-amber-300/10"
+          >
+            {checking ? "Шалгаж байна…" : "Шалгах"}
+          </button>
+        </div>
+        {err && <p role="alert" className="mt-2 text-[13px] text-rose-600 dark:text-rose-400">{err}</p>}
+
+        <div className="mt-5 flex flex-col gap-5">
+          {/* Every bank/wallet app QPay returned for this invoice. Per QPay docs the deeplinks are
+              used exactly as received, never built or edited here. Phones see them first. */}
+          {hasApps && (
+            <section aria-labelledby="qpay-apps" className="order-1 sm:order-2">
+              <h3 id="qpay-apps" className="text-[15px] font-semibold">Банкаа сонгоно уу</h3>
+              <p className="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400">Апп нээгдээд {priceFmt}₮-ийн төлбөр бэлэн болно.</p>
+              <ul className="mt-3 grid grid-cols-4 gap-x-1 gap-y-2 sm:grid-cols-6">
                 {invoice.urls.map((u) => (
                   <li key={u.name + u.link}>
-                    <a href={u.link} className="group flex flex-col items-center gap-1.5 rounded-xl p-1 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+                    <a href={u.link} className="group flex h-full flex-col items-center gap-1.5 rounded-2xl px-0.5 py-2 text-center hover:bg-zinc-100 active:bg-zinc-200/70 dark:hover:bg-white/[0.06] dark:active:bg-white/10">
                       {u.logo ? (
-                        <img src={u.logo} alt="" width={52} height={52} loading="lazy" className="h-[52px] w-[52px] rounded-[14px] bg-white object-cover shadow-sm ring-1 ring-zinc-200 transition group-hover:scale-105 group-active:scale-95 dark:ring-white/10" />
+                        <img src={u.logo} alt="" width={52} height={52} loading="lazy" className="h-[52px] w-[52px] rounded-[14px] bg-white object-cover ring-1 ring-black/5 dark:ring-white/10" />
                       ) : (
                         <span aria-hidden="true" className="flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-zinc-100 text-lg font-bold text-zinc-500 dark:bg-white/10">{(u.description || u.name).slice(0, 1)}</span>
                       )}
-                      <span className="line-clamp-2 text-[10px] sm:text-[11px] leading-tight text-zinc-700 dark:text-zinc-300">{u.description || u.name}</span>
+                      <span className="line-clamp-2 text-[11px] leading-tight text-zinc-700 dark:text-zinc-300">{u.description || u.name}</span>
                     </a>
                   </li>
                 ))}
@@ -128,44 +155,28 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
             </section>
           )}
 
-          <div className="order-2 sm:order-1 flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/15">
+          <section aria-labelledby="qpay-qr" className="order-2 sm:order-1 flex flex-col items-center gap-4 rounded-2xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5 dark:border-white/10">
             {invoice.qrImage ? (
-              <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" width={220} height={220} className="h-[200px] w-[200px] sm:h-[220px] sm:w-[220px] rounded-lg bg-white p-1" />
+              <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" width={200} height={200} className="h-[184px] w-[184px] shrink-0 rounded-xl bg-white p-2 sm:h-[176px] sm:w-[176px]" />
             ) : (
               <p className="break-all font-mono text-[11px] text-zinc-500">{invoice.qrText}</p>
             )}
-            <p className="mt-2 text-center text-[12px] sm:text-sm text-zinc-600 dark:text-zinc-400">
-              {invoice.urls.length > 0 ? "Эсвэл банкны апп-аараа QR уншуулж" : "Банкны апп-аараа QR уншуулж"} <b className="text-indigo-600 dark:text-indigo-300">{priceFmt}₮</b> төлнө үү.
-            </p>
-          </div>
+            <div className="text-center sm:text-left">
+              <h3 id="qpay-qr" className="text-[15px] font-semibold">QR уншуулна уу</h3>
+              <p className="mt-1 text-[13px] leading-5 text-zinc-600 dark:text-zinc-400">Банкны апп-ынхаа QR уншигчаар уншуулж төлнө.</p>
+              <p className="mt-3 text-[13px] text-zinc-600 dark:text-zinc-400">Төлөх дүн</p>
+              <p className="text-[26px] font-extrabold leading-tight tracking-tight tabular-nums">{priceFmt}₮</p>
+            </div>
+          </section>
         </div>
-
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center dark:border-amber-400/30 dark:bg-amber-400/10" role="status">
-          <p className="text-[12px] sm:text-sm text-amber-800 dark:text-amber-200">⏳ Төлбөр хүлээж байна… Төлсний дараа эрх автоматаар нээгдэнэ.</p>
-          <button
-            type="button"
-            onClick={() => void check(true)}
-            disabled={checking}
-            className="mt-2 inline-flex min-h-[36px] items-center justify-center rounded-full border border-amber-300 bg-white px-4 py-1.5 text-[12px] font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:border-amber-400/30 dark:bg-white/5 dark:text-amber-200 dark:hover:bg-white/10"
-          >
-            {checking ? "Шалгаж байна…" : "↻ Төлбөр шалгах"}
-          </button>
-        </div>
-        {err && <p className="text-center text-[12px] sm:text-sm text-rose-600 dark:text-rose-400">{err}</p>}
       </div>
     );
   }
 
   return (
     <div>
-      <button
-        onClick={start}
-        disabled={busy || !accepted}
-        className="w-full rounded-full bg-indigo-600 px-4 py-3 text-center text-[14px] sm:text-base font-medium text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-400 dark:hover:to-violet-400 min-h-[48px]"
-      >
-        {busy ? "QR үүсгэж байна…" : `QPay-ээр ${priceFmt}₮ төлөх`}
-      </button>
-      <div className="mt-3 flex items-start gap-2.5">
+      <Steps stage={1} />
+      <div className="mt-6 flex items-start gap-3 rounded-2xl border border-zinc-200 p-4 dark:border-white/10">
         <input
           id="qpay-accept-terms"
           type="checkbox"
@@ -173,16 +184,40 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
           onChange={(e) => setAccepted(e.target.checked)}
           className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-zinc-300 accent-indigo-600 dark:border-white/20"
         />
-        <span className="text-[12px] sm:text-sm leading-snug text-zinc-600 dark:text-zinc-400">
-          <label htmlFor="qpay-accept-terms" className="cursor-pointer select-none">Би </label>
-          <button type="button" onClick={() => setTermsOpen(true)} className="cursor-pointer font-medium text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200">
-            «Үйлчилгээний нөхцөл»
-          </button>
-          <label htmlFor="qpay-accept-terms" className="cursor-pointer select-none">-ийг уншиж танилцсан бөгөөд зөвшөөрч байна.</label>
+        <span className="text-[14px] leading-6 text-zinc-700 dark:text-zinc-300">
+          <button type="button" onClick={() => setTermsOpen(true)} className="font-semibold text-indigo-600 underline underline-offset-2 hover:text-indigo-500 dark:text-indigo-300 dark:hover:text-indigo-200">Үйлчилгээний нөхцөл</button>
+          <label htmlFor="qpay-accept-terms" className="cursor-pointer select-none">-ийг уншиж, зөвшөөрч байна.</label>
         </span>
       </div>
-      {err && <p className="mt-2 text-center text-[12px] sm:text-sm text-rose-600 dark:text-rose-400">{err}</p>}
+      <button onClick={start} disabled={busy || !accepted} className={`${primaryButton} mt-4`}>
+        {busy ? "Нэхэмжлэх үүсгэж байна…" : `QPay-ээр ${priceFmt}₮ төлөх`}
+      </button>
+      <p className="mt-3 text-center text-[13px] text-zinc-500">Дарахад банкны апп-ууд болон QR код гарч ирнэ.</p>
+      {err && <p role="alert" className="mt-2 text-center text-[13px] text-rose-600 dark:text-rose-400">{err}</p>}
       <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
+  );
+}
+
+const STEPS = ["Нэхэмжлэх", "Төлөх", "Эрх нээгдэнэ"];
+
+// Where the buyer is in the payment: invoice → pay in the bank app → access opens.
+function Steps({ stage }: { stage: 1 | 2 | 3 }) {
+  return (
+    <ol aria-label="Төлбөрийн явц" className="grid grid-cols-3 gap-2">
+      {STEPS.map((label, i) => {
+        const n = i + 1;
+        const reached = n <= stage;
+        const current = n === stage;
+        return (
+          <li key={label} aria-current={current ? "step" : undefined} className="flex min-w-0 flex-col gap-2">
+            <span className={`h-1 rounded-full ${reached ? "bg-indigo-600 dark:bg-indigo-400" : "bg-zinc-200 dark:bg-white/10"}`} />
+            <span className={`truncate text-[12px] ${current ? "font-semibold text-zinc-900 dark:text-white" : reached ? "text-zinc-600 dark:text-zinc-300" : "text-zinc-400 dark:text-zinc-500"}`}>
+              {n}. {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

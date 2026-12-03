@@ -22,6 +22,11 @@
   --font-mono: var(--font-geist-mono);
   --color-accent: #6366f1;
   --color-accent-2: #8b5cf6;
+  --color-pass-paper: var(--pass-paper);
+  --color-pass-ink: var(--pass-ink);
+  --color-pass-muted: var(--pass-muted);
+  --color-pass-edge: var(--pass-edge);
+  --color-seal: var(--seal-ink);
 }
 
 html {
@@ -145,5 +150,77 @@ html.lexlab-paid .browse-locked-banner {
   }
   50% {
     transform: translate3d(10px, 14px, 0) scale(1.08);
+  }
+}
+
+/* ── Plan pass: the ticket-like card on /plans and checkout ─────────────── */
+:root {
+  --pass-paper: #eef0ff;
+  --pass-ink: #1e1b4b;
+  --pass-muted: #4c4f7d;
+  --pass-edge: #c9cdf7;
+  --pass-line: rgba(79, 70, 229, 0.11);
+  --seal-ink: #4338ca;
+}
+.dark {
+  --pass-paper: #13143a;
+  --pass-ink: #eceeff;
+  --pass-muted: #a9acd9;
+  --pass-edge: #3a3d7a;
+  --pass-line: rgba(129, 140, 248, 0.1);
+  --seal-ink: #a5b4fc;
+}
+
+/* Guilloche-like security pattern (two interfering ring fields), faded under the text. */
+.pass-paper {
+  background-color: var(--pass-paper);
+  background-image:
+    radial-gradient(130% 110% at 0% 0%, var(--pass-paper) 38%, transparent 78%),
+    repeating-radial-gradient(circle at 115% -25%, transparent 0 6px, var(--pass-line) 6px 7px),
+    repeating-radial-gradient(circle at 135% 125%, transparent 0 6px, var(--pass-line) 6px 7px);
+}
+
+/* Half-circle notches where the stub tears off. Each half cuts its own two corners. */
+@utility pass-cut-b {
+  -webkit-mask: radial-gradient(circle 11px at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 11px at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+@utility pass-cut-t {
+  -webkit-mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+@utility pass-cut-r {
+  -webkit-mask: radial-gradient(circle 11px at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 11px at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+@utility pass-cut-l {
+  -webkit-mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle 11px at 0 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 11px at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+/* The seal: stamped once when a payment lands, static afterwards. */
+.seal {
+  transform: rotate(-10deg);
+}
+@keyframes stampIn {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-2deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-11deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-10deg);
+  }
+}
+.seal-stamp {
+  animation: stampIn 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-stamp {
+    animation: none;
   }
 }

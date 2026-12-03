@@ -4,7 +4,6 @@ import { getEffectivePlan } from "@/lib/settings";
 import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { loadQuestions } from "@/lib/questions";
 import PlanCheckoutContent from "@/components/PlanCheckoutContent";
 
@@ -14,8 +13,6 @@ export const metadata = {
   title: "Эрх авах",
   description: "Сонгосон шалгалт, оны хувилбарын бүтэн эрх авах",
 };
-
-
 
 export default async function PlanPage({ params }: { params: Promise<{ planId: string }> }) {
   const { planId } = await params;
@@ -27,19 +24,10 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
   const session = await auth();
   const userId = (session?.user as unknown as { id?: string })?.id;
   let hasPaid = false;
-  let pendingRequest = false;
   if (userId) {
     try {
       hasPaid = ownsEdition(edition.id, await userAccessScope(userId));
-      if (!hasPaid) {
-        const req = await prisma.paymentRequest.findFirst({
-          where: { userId, editionId: edition.id, status: "PENDING", provider: "MANUAL" },
-          orderBy: { createdAt: "desc" },
-          select: { id: true },
-        });
-        pendingRequest = !!req;
-      }
     } catch {}
   }
-  return <PlanCheckoutContent plan={plan} edition={edition} freeCount={freeCount} authed={!!userId} hasPaid={hasPaid} pendingRequest={pendingRequest} />;
+  return <PlanCheckoutContent plan={plan} edition={edition} freeCount={freeCount} authed={!!userId} hasPaid={hasPaid} />;
 }

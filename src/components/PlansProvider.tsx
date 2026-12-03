@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { ownsEdition } from "@/lib/access";
 import { EXAM_PLANS, getEdition, getPlan, LEGACY_EDITION_ID, LEGACY_PLAN_ID, type ExamPlan } from "@/lib/catalog";
 import dynamic from "next/dynamic";
+import PlanPass, { primaryButton } from "@/components/PlanPass";
 
 const PlanCheckoutContent = dynamic(() => import("@/components/PlanCheckoutContent"), { loading: () => <p role="status" className="p-12 text-center text-sm text-zinc-500">Ачааллаж байна…</p> });
 
@@ -39,7 +40,7 @@ export function PlanLink({ href, onClick, children, ...props }: AnchorHTMLAttrib
 function Checkout({ plan, onPaid }: { plan: ExamPlan; onPaid: () => void }) {
   const { data: session, status } = useSession();
   const userId = (session?.user as { id?: string } | undefined)?.id;
-  const [result, setResult] = useState<{ authed: boolean; hasPaid: boolean; pending: boolean; freeCount: number | null } | null>(null);
+  const [result, setResult] = useState<{ authed: boolean; hasPaid: boolean; freeCount: number | null } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const edition = getEdition(plan.editionId)!;
@@ -51,15 +52,15 @@ function Checkout({ plan, onPaid }: { plan: ExamPlan; onPaid: () => void }) {
       try {
         const [access, meta] = await Promise.all([
           userId ? fetch(`/api/payment-requests?planId=${encodeURIComponent(plan.id)}`, { cache: "no-store", signal: controller.signal }).then(async (response) => {
-            if (response.status === 401) return { authed: false, hasPaid: false, request: null };
+            if (response.status === 401) return { authed: false, hasPaid: false };
             if (!response.ok) throw new Error("Эрхийн мэдээлэл ачаалж чадсангүй.");
             return { ...await response.json(), authed: true };
-          }) : Promise.resolve({ authed: false, hasPaid: false, request: null }),
+          }) : Promise.resolve({ authed: false, hasPaid: false }),
           plan.editionId === LEGACY_EDITION_ID ? fetch("/api/questions?meta=1", { signal: controller.signal }).then((response) => response.ok ? response.json() : null).catch(() => null) : Promise.resolve(null),
         ]);
         if (controller.signal.aborted) return;
         const freeCount = meta?.mains?.filter((main: { name: string }) => edition.freeCategories.includes(main.name)).reduce((sum: number, main: { total: number }) => sum + main.total, 0) ?? null;
-        setResult({ authed: access.authed, hasPaid: access.hasPaid, pending: access.request?.status === "PENDING", freeCount });
+        setResult({ authed: access.authed, hasPaid: access.hasPaid, freeCount });
         setError("");
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Мэдээлэл ачаалж чадсангүй.");
@@ -71,7 +72,7 @@ function Checkout({ plan, onPaid }: { plan: ExamPlan; onPaid: () => void }) {
 
   if (error) return <div className="p-8 text-center"><p role="alert" className="text-sm text-rose-600 dark:text-rose-300">{error}</p><button onClick={() => setRetry((n) => n + 1)} className="mt-4 min-h-11 rounded-full border border-zinc-300 px-5 text-sm dark:border-white/20">Дахин оролдох</button></div>;
   if (!result) return <p role="status" className="p-12 text-center text-sm text-zinc-500">Ачааллаж байна…</p>;
-  return <PlanCheckoutContent key={`${plan.id}:${result.hasPaid}`} plan={plan} edition={edition} authed={result.authed} hasPaid={result.hasPaid} pendingRequest={result.pending} freeCount={result.freeCount} onPaid={() => { onPaid(); setRetry((n) => n + 1); }} />;
+  return <PlanCheckoutContent key={`${plan.id}:${result.hasPaid}`} plan={plan} edition={edition} authed={result.authed} hasPaid={result.hasPaid} freeCount={result.freeCount} onPaid={() => { onPaid(); setRetry((n) => n + 1); }} />;
 }
 
 export default function PlansProvider({ children, prices = {} }: { children: ReactNode; prices?: Record<string, number> }) {
@@ -110,17 +111,13 @@ export default function PlansProvider({ children, prices = {} }: { children: Rea
           <div className="flex items-center gap-3">{plan && <button aria-label="Бүх төлөвлөгөө" onClick={() => setSelection({})} className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 dark:border-white/15">←</button>}<h2 id="plans-modal-title" className="text-sm font-semibold">{plan ? getEdition(plan.editionId)!.title : "Төлөвлөгөө, үнэ"}</h2></div>
           <button ref={closeRef} autoFocus aria-label="Төлөвлөгөө хаах" onClick={() => setSelection(null)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/5">✕</button>
         </div>
-        {plan ? <Checkout key={plan.id} plan={plan} onPaid={() => { void update(); }} /> : <div className="p-5 sm:p-8">
-          <p className="max-w-2xl text-sm leading-7 text-zinc-500">Эрх бүр зөвхөн сонгосон шалгалт, оны хувилбарт үйлчилнэ. Бусад төрлийн шалгалт болон шинэ оны хувилбар тусдаа төлөвлөгөөтэй.</p>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">{EXAM_PLANS.map((item) => {
+        {plan ? <Checkout key={plan.id} plan={plan} onPaid={() => { void update(); }} /> : <div className="p-4 sm:p-8">
+          <p className="max-w-xl px-1 text-[15px] leading-7 text-zinc-600 dark:text-zinc-400">Эрх бүр нэг шалгалтын нэг оны хувилбарт үйлчилнэ. Нэг удаа төлөөд хугацаагүй ашиглана.</p>
+          <div className="mt-6 grid gap-5">{EXAM_PLANS.map((item) => {
             const edition = getEdition(item.editionId)!;
             const owned = ownsEdition(edition.id, user || {});
-            return <article key={item.id} className="rounded-2xl border border-indigo-200 p-5 dark:border-indigo-400/25">
-              <p className="text-sm text-zinc-500">{edition.examTitle}</p><h3 className="mt-2 text-xl font-bold">{item.title}</h3>
-              <p className="mt-5 text-3xl font-extrabold">{(prices[item.id] ?? item.price).toLocaleString("mn-MN")}₮</p><p className="mt-2 text-xs leading-5 text-zinc-500">Нэг удаагийн төлбөр · Энэ хувилбарт хугацаагүй</p>
-              <ul className="mt-5 space-y-2 text-sm"><li>✓ {edition.year} оны бүх ангиллын асуулт</li><li>✓ Сорилго, сургалт, жишиг шалгалт</li><li>✓ Хадгалах, үргэлжлүүлэх</li></ul>
-              <button onClick={() => setSelection({ planId: item.id })} className="mt-6 min-h-11 w-full rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500">{owned ? "✓ Эрхтэй · Дэлгэрэнгүй" : "Эрх авах →"}</button>
-            </article>;
+            return <PlanPass key={item.id} wide plan={item} edition={edition} price={prices[item.id] ?? item.price} owned={owned} sealId={`modal-${item.id}`}
+              action={<button onClick={() => setSelection({ planId: item.id })} className={primaryButton}>{owned ? "Дэлгэрэнгүй" : "Эрх авах"}</button>} />;
           })}</div>
         </div>}
       </>}
