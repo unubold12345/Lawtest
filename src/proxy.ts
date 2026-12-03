@@ -13,14 +13,14 @@ const CORS_HEADERS: Record<string, string> = {
 
 // Reachable by everyone during maintenance: sign-in (admins reach it from /admin),
 // QPay's server callback (verifies the payment with QPay itself), and the key-protected
-// revenue API and Lacerta payments feed.
+// revenue API and the Lacerta payments and users feeds.
 const MAINTENANCE_OPEN = [
   /^\/login(\/|$)/,
   /^\/api\/auth\//,
   /^\/api\/otp\//,
   /^\/api\/payments\/qpay\/callback$/,
   /^\/api\/revenue$/,
-  /^\/api\/lacerta\/payments$/,
+  /^\/api\/lacerta\/(payments|users)$/,
 ];
 
 const FLAG_TTL_MS = 10_000;
