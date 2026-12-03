@@ -1,4 +1,4 @@
-import { PlanLink } from "@/components/PlansProvider";
+import { PlanLink, PlanPrice } from "@/components/PlansProvider";
 import Link from "next/link";
 import { EXAM_EDITIONS, editionPlans, LEGACY_EDITION_ID } from "@/lib/catalog";
 import { getQuestionCount } from "@/lib/questions";
@@ -33,7 +33,7 @@ export default function ExamCatalog() {
               <p className="mt-5 text-sm font-medium">{count !== null ? `${count.toLocaleString("mn-MN")} асуулт` : "Асуултын сан"}{edition.freeCategories.length > 0 && <><span className="px-2 text-zinc-400">·</span> Үнэгүй турших боломжтой</>}</p>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-100 pt-5 dark:border-white/10">
                 <Link href={edition.href} className="rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500">{edition.year} бэлтгэл рүү →</Link>
-                {plan && <PlanLink href={`/plans/${plan.id}`} className="text-sm font-semibold text-indigo-600 dark:text-indigo-300">{plan.price.toLocaleString("mn-MN")}₮ · Бүтэн эрх</PlanLink>}
+                {plan && <PlanLink href={`/plans/${plan.id}`} className="text-sm font-semibold text-indigo-600 dark:text-indigo-300"><PlanPrice planId={plan.id} locale="mn-MN" /> · Бүтэн эрх</PlanLink>}
               </div>
             </article>;
           })}

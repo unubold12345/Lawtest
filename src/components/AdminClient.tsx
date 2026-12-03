@@ -5,6 +5,7 @@ import Link from "next/link";
 import { fetchQuestionsByIds } from "@/lib/fetchQuestionsByIds";
 import QuestionEditor, { AutoGrowTextarea } from "@/components/QuestionEditor";
 import { fixKey, pairFromRel } from "@/lib/categoryFix";
+import AdminSettingsPanel from "@/components/AdminSettingsPanel";
 
 type ErrorRow = { id: string; file: string; category: string; subCategory: string; question: string; optionsCount: number; answer: number | null; reason: string };
 type RecentUser = { id: string; phone: string | null; email: string; role: string; createdAt: string };
@@ -43,13 +44,13 @@ type V2Activity = {
 
 type UserFilter = "all" | "active" | "single" | "dormant" | "paid";
 
-type PaymentRow = { editionId: string; planId: string; amount: number; id: string; status: string; createdAt: string; decidedAt: string | null; user: { id: string; name: string | null; phone: string | null; email: string; paidAt: string | null } };
+type PaymentRow = { editionId: string; planId: string; amount: number; id: string; status: string; provider?: string; createdAt: string; decidedAt: string | null; user: { id: string; name: string | null; phone: string | null; email: string; paidAt: string | null } };
 
 type ReportRow = { id: string; questionId: string; type: string; message: string; status: string; createdAt: string; user: { id: string; name: string | null; email: string; phone: string | null } };
 
 type AnnouncementRow = { id: string; body: string; broadcast?: boolean; createdAt: string; readCount: number; recipientCount: number };
 
-type TabId = "overview" | "activity" | "users" | "questions" | "attempts" | "reports" | "payments" | "announcements";
+type TabId = "overview" | "activity" | "users" | "questions" | "attempts" | "reports" | "payments" | "announcements" | "settings";
 
 const REPORT_TYPES: Record<string, string> = {
   WRONG_ANSWER: "Зөв хариулт буруу",
@@ -67,9 +68,18 @@ const SECTIONS: { id: TabId; label: string; desc: string }[] = [
   { id: "questions", label: "Сорилгууд", desc: "Асуултын сан, чанарын хяналт" },
   { id: "reports", label: "Мэдээлэл", desc: "Хэрэглэгчдийн мэдээлсэн алдаа" },
   { id: "announcements", label: "Мэдэгдэл", desc: "Хэрэглэгчдэд мэдэгдэл илгээх" },
+  { id: "settings", label: "Тохиргоо", desc: "Шинэчлэлтийн горим, төлөвлөгөөний үнэ" },
 ];
 
 const ICONS: Record<TabId, ReactNode> = {
+  settings: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+      <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+      <circle cx="16" cy="6" r="2" />
+      <circle cx="10" cy="12" r="2" />
+      <circle cx="18" cy="18" r="2" />
+    </svg>
+  ),
   overview: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
       <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
@@ -531,6 +541,7 @@ export default function AdminClient() {
     questions: { badge: errCount, tone: "rose" },
     reports: { badge: openReports, tone: "rose" },
     announcements: { badge: 0, tone: "rose" },
+    settings: { badge: 0, tone: "amber" },
   };
 
   const navList = (onPick: (id: TabId) => void) => (
@@ -1198,6 +1209,8 @@ export default function AdminClient() {
             </div>
           )}
 
+          {tab === "settings" && <AdminSettingsPanel />}
+
           {tab === "payments" && (
             <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:bg-white/[0.04] dark:border-white/10">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1222,6 +1235,7 @@ export default function AdminClient() {
                       <span className="font-mono text-xs">{p.user?.phone || p.user?.email}</span>
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-300">{p.editionId} · {p.amount.toLocaleString("mn-MN")}₮</span>
+                        {p.provider === "QPAY" && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-sky-400/10 dark:text-sky-300">QPay</span>}
                         {p.editionId === "lawyer-2026" && p.user?.paidAt && <span className="rounded-full px-2 py-0.5 text-[10px] font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">💰 2026 эрхтэй</span>}
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${p.status === "PENDING" ? "bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300" : p.status === "APPROVED" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300" : "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300"}`}>
                           {p.status === "PENDING" ? "Хүлээгдэж буй" : p.status === "APPROVED" ? "Зөвшөөрсөн" : "Татгалзсан"}

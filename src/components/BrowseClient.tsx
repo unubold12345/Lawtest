@@ -1,5 +1,5 @@
 "use client";
-import { PlanLink } from "@/components/PlansProvider";
+import { PlanLink, PlanPrice } from "@/components/PlansProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -976,7 +976,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
             «{mainCategory}» ангиллын сорилго үзэх, шалгалт өгөх нь <b>Эрх авах</b> төлөвлөгөөнд багтдаг. Үнэгүй: {FREE_CATEGORY}.
           </p>
           <PlanLink href="/plans/lawyer-2026-full" className="mt-4 inline-flex items-center justify-center rounded-full bg-indigo-600 px-6 py-2.5 text-[13px] sm:text-sm font-medium text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:text-white dark:shadow-lg dark:shadow-indigo-950/40 dark:hover:from-indigo-400 dark:hover:to-violet-400 min-h-[40px]">
-            Эрх авах — 39,900₮ →
+            Эрх авах — <PlanPrice /> →
           </PlanLink>
         </div>
         )

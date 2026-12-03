@@ -1,5 +1,5 @@
 "use client";
-import { PlanLink } from "@/components/PlansProvider";
+import { PlanLink, PlanPrice } from "@/components/PlansProvider";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -2009,7 +2009,7 @@ export default function StudyClient({ index }: { index: IndexData }) {
               <p className="text-3xl">🔒</p>
               <h3 className="mt-2 font-semibold text-[15px] sm:text-lg">Төлбөртэй эрх шаардлагатай</h3>
               <p className="mt-1 text-[12px] text-zinc-500 sm:text-sm">
-                Бусад ангиллаар суралцах, явцаа хадгалах нь 39,900₮-ийн бүтэн эрхэд багтдаг.
+                Бусад ангиллаар суралцах, явцаа хадгалах нь <PlanPrice />-ийн бүтэн эрхэд багтдаг.
               </p>
               <PlanLink
                 href="/plans/lawyer-2026-full"

@@ -3,12 +3,24 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { hasEditionAccess } from "@/lib/access";
-import { EXAM_PLANS, getEdition, getPlan, LEGACY_EDITION_ID, type ExamPlan } from "@/lib/catalog";
+import { EXAM_PLANS, getEdition, getPlan, LEGACY_EDITION_ID, LEGACY_PLAN_ID, type ExamPlan } from "@/lib/catalog";
 import dynamic from "next/dynamic";
 
 const PlanCheckoutContent = dynamic(() => import("@/components/PlanCheckoutContent"), { loading: () => <p role="status" className="p-12 text-center text-sm text-zinc-500">Ачааллаж байна…</p> });
 
 const PlansContext = createContext<((planId?: string) => void) | null>(null);
+// Current (admin-set) price per plan id, rendered by the root layout.
+const PricesContext = createContext<Record<string, number>>({});
+
+export function usePlanPrice(planId: string = LEGACY_PLAN_ID): number {
+  const prices = useContext(PricesContext);
+  return prices[planId] ?? getPlan(planId)?.price ?? 0;
+}
+
+// Formatted price, e.g. "39,900₮". Usable from server components too.
+export function PlanPrice({ planId = LEGACY_PLAN_ID, locale = "en-US" }: { planId?: string; locale?: string }) {
+  return <>{usePlanPrice(planId).toLocaleString(locale)}₮</>;
+}
 
 // Links keep their real destination for new tabs and browsers without JavaScript.
 export function PlanLink({ href, onClick, children, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
@@ -62,7 +74,7 @@ function Checkout({ plan, onPaid }: { plan: ExamPlan; onPaid: () => void }) {
   return <PlanCheckoutContent key={`${plan.id}:${result.hasPaid}`} plan={plan} edition={edition} authed={result.authed} hasPaid={result.hasPaid} pendingRequest={result.pending} freeCount={result.freeCount} onPaid={() => { onPaid(); setRetry((n) => n + 1); }} />;
 }
 
-export default function PlansProvider({ children }: { children: ReactNode }) {
+export default function PlansProvider({ children, prices = {} }: { children: ReactNode; prices?: Record<string, number> }) {
   const [selection, setSelection] = useState<{ planId?: string } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +82,8 @@ export default function PlansProvider({ children }: { children: ReactNode }) {
   const user = session?.user as { role?: string; hasPaid?: boolean; editionIds?: string[] } | undefined;
   const open = useCallback((planId?: string) => setSelection({ planId }), []);
   const isOpen = selection !== null;
-  const plan = selection?.planId ? getPlan(selection.planId) : undefined;
+  const basePlan = selection?.planId ? getPlan(selection.planId) : undefined;
+  const plan = basePlan ? { ...basePlan, price: prices[basePlan.id] ?? basePlan.price } : undefined;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -85,7 +98,7 @@ export default function PlansProvider({ children }: { children: ReactNode }) {
     if (isOpen) closeRef.current?.focus();
   }, [isOpen, selection?.planId]);
 
-  return <PlansContext.Provider value={open}>
+  return <PricesContext.Provider value={prices}><PlansContext.Provider value={open}>
     {children}
     <dialog ref={dialogRef} aria-labelledby="plans-modal-title" className="plans-dialog m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-5xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-black/60 dark:border-white/15 dark:bg-[#0c0c14] dark:text-zinc-100" onCancel={(event) => { if (event.target === event.currentTarget) setSelection(null); }} onClose={(event) => { if (event.target === event.currentTarget) setSelection(null); }} onClick={(event) => {
       if (event.target === event.currentTarget) setSelection(null);
@@ -104,7 +117,7 @@ export default function PlansProvider({ children }: { children: ReactNode }) {
             const owned = hasEditionAccess(edition.id, user || {});
             return <article key={item.id} className="rounded-2xl border border-indigo-200 p-5 dark:border-indigo-400/25">
               <p className="text-sm text-zinc-500">{edition.examTitle}</p><h3 className="mt-2 text-xl font-bold">{item.title}</h3>
-              <p className="mt-5 text-3xl font-extrabold">{item.price.toLocaleString("mn-MN")}₮</p><p className="mt-2 text-xs leading-5 text-zinc-500">Нэг удаагийн төлбөр · Энэ хувилбарт хугацаагүй</p>
+              <p className="mt-5 text-3xl font-extrabold">{(prices[item.id] ?? item.price).toLocaleString("mn-MN")}₮</p><p className="mt-2 text-xs leading-5 text-zinc-500">Нэг удаагийн төлбөр · Энэ хувилбарт хугацаагүй</p>
               <ul className="mt-5 space-y-2 text-sm"><li>✓ {edition.year} оны бүх ангиллын асуулт</li><li>✓ Сорилго, сургалт, жишиг шалгалт</li><li>✓ Хадгалах, үргэлжлүүлэх</li></ul>
               <button onClick={() => setSelection({ planId: item.id })} className="mt-6 min-h-11 w-full rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-500">{owned ? "✓ Эрхтэй · Дэлгэрэнгүй" : "Эрх авах →"}</button>
             </article>;
@@ -112,5 +125,5 @@ export default function PlansProvider({ children }: { children: ReactNode }) {
         </div>}
       </>}
     </dialog>
-  </PlansContext.Provider>;
+  </PlansContext.Provider></PricesContext.Provider>;
 }

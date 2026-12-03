@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import PaidFlag from "@/components/PaidFlag";
 import IosHardNav from "@/components/IosHardNav";
 import VisitTracker from "@/components/VisitTracker";
+import { getPlanPrices } from "@/lib/settings";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "cyrillic"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -45,7 +46,9 @@ export const viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Admin-set prices; revalidated from /api/admin/settings when a price changes.
+  const prices = await getPlanPrices();
   return (
     <html lang="mn" className={`${inter.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
@@ -57,7 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full flex flex-col">
         <SessionProvider>
-          <PlansProvider>
+          <PlansProvider prices={prices}>
           <PaidFlag />
           <IosHardNav />
           <VisitTracker />

@@ -281,6 +281,10 @@ model PaymentRequest {
   editionId String   @default("lawyer-2026")
   amount    Int      @default(39900) // price snapshot in MNT, never recompute from current prices
   pendingKey String? @unique // user + edition while pending; cleared on decision
+  provider  String   @default("MANUAL") // MANUAL (bank transfer + admin) | QPAY
+  qpayInvoiceId String? @unique
+  qpayInvoice   Json?    // QR text/image, short URL and bank deeplinks returned by QPay
+  qpayPaymentId String?
   createdAt DateTime @default(now())
   decidedAt DateTime?
 
@@ -379,4 +383,11 @@ model CategoryFix {
   fixedAt     DateTime @default(now())
 
   @@unique([category, subCategory])
+}
+
+// Admin-editable runtime settings: "maintenance" ({ enabled }) and "planPrice:<planId>" ({ price }).
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
 }

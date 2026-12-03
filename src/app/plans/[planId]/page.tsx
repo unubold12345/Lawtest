@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getPlan, getEdition, LEGACY_EDITION_ID } from "@/lib/catalog";
+import { getEdition, LEGACY_EDITION_ID } from "@/lib/catalog";
+import { getEffectivePlan } from "@/lib/settings";
 import { hasEditionAccess } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { auth } from "@/lib/auth";
@@ -18,7 +19,7 @@ export const metadata = {
 
 export default async function PlanPage({ params }: { params: Promise<{ planId: string }> }) {
   const { planId } = await params;
-  const plan = getPlan(planId);
+  const plan = await getEffectivePlan(planId);
   if (!plan) notFound();
   const edition = getEdition(plan.editionId);
   if (!edition) notFound();
@@ -32,7 +33,7 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
       hasPaid = hasEditionAccess(edition.id, await userAccessScope(userId));
       if (!hasPaid) {
         const req = await prisma.paymentRequest.findFirst({
-          where: { userId, editionId: edition.id, status: "PENDING" },
+          where: { userId, editionId: edition.id, status: "PENDING", provider: "MANUAL" },
           orderBy: { createdAt: "desc" },
           select: { id: true },
         });

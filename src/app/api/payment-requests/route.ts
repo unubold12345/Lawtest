@@ -4,6 +4,7 @@ import { requestUserId } from "@/lib/mobileAuth";
 import { prisma } from "@/lib/prisma";
 import { notifyAdmin } from "@/lib/notify";
 import { getPlan, getEdition, LEGACY_PLAN_ID } from "@/lib/catalog";
+import { getEffectivePlan } from "@/lib/settings";
 import { hasEditionAccess } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   const hasPaid = hasEditionAccess(plan.editionId, await userAccessScope(userId));
   const request = await prisma.paymentRequest.findFirst({
     where: { userId, editionId: plan.editionId }, orderBy: { createdAt: "desc" },
-    select: { id: true, status: true, createdAt: true, planId: true, editionId: true, amount: true },
+    select: { id: true, status: true, createdAt: true, planId: true, editionId: true, amount: true, provider: true },
   });
   return NextResponse.json({ hasPaid, request, planId: plan.id, editionId: plan.editionId });
 }
@@ -32,13 +33,23 @@ export async function POST(req: Request) {
       planId = body.planId;
     } catch { return NextResponse.json({ error: "Invalid payment request" }, { status: 400 }); }
   }
-  const plan = getPlan(planId);
+  const plan = await getEffectivePlan(planId); // admin-set price, snapshotted on the request
   if (!plan) return NextResponse.json({ error: "Төлөвлөгөө олдсонгүй" }, { status: 404 });
   if (hasEditionAccess(plan.editionId, await userAccessScope(userId))) return NextResponse.json({ paid: true });
   const existing = await prisma.paymentRequest.findFirst({
     where: { userId, editionId: plan.editionId, status: "PENDING" }, orderBy: { createdAt: "desc" },
   });
-  if (existing) return NextResponse.json({ request: existing });
+  if (existing) {
+    // Started a QPay QR but paid by bank transfer: hand it to the admin queue.
+    if (existing.provider === "QPAY") {
+      const moved = await prisma.paymentRequest.updateMany({ where: { id: existing.id, status: "PENDING", provider: "QPAY" }, data: { provider: "MANUAL" } });
+      if (moved.count) {
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, email: true } });
+        await notifyAdmin(`💰 ${getEdition(plan.editionId)!.title} · ${existing.amount}₮ · ${user?.phone || user?.email || userId}`);
+      }
+    }
+    return NextResponse.json({ request: existing });
+  }
   let request;
   try {
     request = await prisma.paymentRequest.create({ data: {

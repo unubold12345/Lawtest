@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ExamPlan, ExamEdition } from "@/lib/catalog";
 import PaymentRequestButton from "@/components/PaymentRequestButton";
+import QPayCheckout from "@/components/QPayCheckout";
 
 export default function PlanCheckoutContent({ plan, edition, freeCount, authed, hasPaid, pendingRequest, onPaid }: {
   plan: ExamPlan;
@@ -63,6 +64,16 @@ export default function PlanCheckoutContent({ plan, edition, freeCount, authed, 
 
           {/* payment */}
           <div className="rounded-2xl border border-zinc-200 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-white/[0.04]">
+            <p className="font-semibold text-[14px] sm:text-base">QPay-ээр төлөх</p>
+            <p className="mt-1 text-[12px] sm:text-sm text-zinc-500">Бүх банкны апп болон хэтэвчээр төлж болно — төлбөр орсон даруйд эрх автоматаар нээгдэнэ.</p>
+            <div className="mt-3">
+              <QPayCheckout planId={plan.id} amount={plan.price} authed={authed} onPaid={onPaid} />
+            </div>
+
+            <div className="my-5 flex items-center gap-3 text-[11px] sm:text-xs uppercase tracking-wide text-zinc-400">
+              <span className="h-px flex-1 bg-zinc-200 dark:bg-white/10" />эсвэл дансаар шилжүүлэх<span className="h-px flex-1 bg-zinc-200 dark:bg-white/10" />
+            </div>
+
             <p className="font-semibold text-[14px] sm:text-base">1. Дансаар төлөх</p>
             <div className="mt-3 rounded-2xl border border-zinc-200 p-4 dark:border-white/15">
               <div className="flex items-center gap-3">

@@ -1,5 +1,5 @@
 "use client";
-import { PlanLink } from "@/components/PlansProvider";
+import { PlanLink, PlanPrice } from "@/components/PlansProvider";
 import { useSession } from "next-auth/react";
 
 export default function HomePlanPromo() {
@@ -28,7 +28,7 @@ export default function HomePlanPromo() {
               <rect x="4" y="11" width="16" height="10" rx="2" />
               <path d="M8 11V7a4 4 0 0 1 7.9-1" />
             </svg>
-            2026 · Бүтэн эрх — 39,900₮
+            2026 · Бүтэн эрх — <PlanPrice />
           </p>
           <p className="mt-0.5 text-[11px] sm:text-sm text-zinc-300">
             Хуульчийн шалгалтын 2026 хувилбарын бүх ангилал, хадгалах цэсийг хугацаагүй нээнэ
