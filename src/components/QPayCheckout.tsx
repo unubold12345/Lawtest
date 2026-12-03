@@ -104,42 +104,41 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
   if (invoice) {
     return (
       <div className="space-y-4">
-        {/* QPay's own bank/wallet picker page for this invoice (qpay.mn/q), on every screen size.
-            Opens in a new tab so this one keeps watching and unlocks access as soon as the payment lands. */}
-        {invoice.shortUrl && (
-          <a
-            href={invoice.shortUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-indigo-600 px-4 py-3 text-center text-[15px] font-semibold text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500"
-          >
-            Хэтэвч / банкны апп сонгох →
-          </a>
-        )}
-        <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/15">
-          {invoice.qrImage ? (
-            <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" width={220} height={220} className="h-[220px] w-[220px] rounded-lg bg-white p-1" />
-          ) : (
-            <p className="break-all font-mono text-[11px] text-zinc-500">{invoice.qrText}</p>
+        <div className="flex flex-col gap-4">
+          {/* Every bank/wallet app QPay returned for this invoice (like qpay.mn/q). Per QPay docs the
+              deeplinks are used exactly as received — never built or edited here. Phones: first. */}
+          {invoice.urls.length > 0 && (
+            <section aria-labelledby="qpay-wallets" className="order-1 sm:order-2 rounded-2xl border border-zinc-200 bg-white p-3 sm:p-4 dark:border-white/15 dark:bg-white/[0.03]">
+              <h3 id="qpay-wallets" className="text-[13px] sm:text-sm font-semibold">Банк, хэтэвч сонгох</h3>
+              <p className="mt-0.5 text-[11px] sm:text-xs text-zinc-500">Утсан дээрх апп-аа сонгоход төлбөр шууд нээгдэнэ.</p>
+              <ul className="mt-3 grid grid-cols-4 gap-x-2 gap-y-3 sm:grid-cols-6">
+                {invoice.urls.map((u) => (
+                  <li key={u.name + u.link}>
+                    <a href={u.link} className="group flex flex-col items-center gap-1.5 rounded-xl p-1 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500">
+                      {u.logo ? (
+                        <img src={u.logo} alt="" width={52} height={52} loading="lazy" className="h-[52px] w-[52px] rounded-[14px] bg-white object-cover shadow-sm ring-1 ring-zinc-200 transition group-hover:scale-105 group-active:scale-95 dark:ring-white/10" />
+                      ) : (
+                        <span aria-hidden="true" className="flex h-[52px] w-[52px] items-center justify-center rounded-[14px] bg-zinc-100 text-lg font-bold text-zinc-500 dark:bg-white/10">{(u.description || u.name).slice(0, 1)}</span>
+                      )}
+                      <span className="line-clamp-2 text-[10px] sm:text-[11px] leading-tight text-zinc-700 dark:text-zinc-300">{u.description || u.name}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
-          <p className="mt-2 text-center text-[12px] sm:text-sm text-zinc-600 dark:text-zinc-400">
-            Банкны апп-аараа QR уншуулж <b className="text-indigo-600 dark:text-indigo-300">{priceFmt}₮</b> төлнө үү.
-          </p>
-        </div>
 
-        {!invoice.shortUrl && invoice.urls.length > 0 && (
-          <div>
-            <p className="mb-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Эсвэл банкны апп сонгох:</p>
-            <div className="grid grid-cols-4 gap-2">
-              {invoice.urls.map((u) => (
-                <a key={u.name + u.link} href={u.link} className="flex flex-col items-center gap-1 rounded-xl border border-zinc-200 p-2 text-center dark:border-white/10">
-                  {u.logo && <img src={u.logo} alt="" width={40} height={40} className="h-10 w-10 rounded-lg object-contain" loading="lazy" />}
-                  <span className="line-clamp-2 text-[10px] leading-tight text-zinc-600 dark:text-zinc-400">{u.description || u.name}</span>
-                </a>
-              ))}
-            </div>
+          <div className="order-2 sm:order-1 flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/15">
+            {invoice.qrImage ? (
+              <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" width={220} height={220} className="h-[200px] w-[200px] sm:h-[220px] sm:w-[220px] rounded-lg bg-white p-1" />
+            ) : (
+              <p className="break-all font-mono text-[11px] text-zinc-500">{invoice.qrText}</p>
+            )}
+            <p className="mt-2 text-center text-[12px] sm:text-sm text-zinc-600 dark:text-zinc-400">
+              {invoice.urls.length > 0 ? "Эсвэл банкны апп-аараа QR уншуулж" : "Банкны апп-аараа QR уншуулж"} <b className="text-indigo-600 dark:text-indigo-300">{priceFmt}₮</b> төлнө үү.
+            </p>
           </div>
-        )}
+        </div>
 
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center dark:border-amber-400/30 dark:bg-amber-400/10" role="status">
           <p className="text-[12px] sm:text-sm text-amber-800 dark:text-amber-200">⏳ Төлбөр хүлээж байна… Төлсний дараа эрх автоматаар нээгдэнэ.</p>
