@@ -83,9 +83,16 @@ export default function AdminSettingsPanel() {
 
   if (!settings) return <p className="mt-4 text-sm text-zinc-500">{err || "Ачааллаж байна…"}</p>;
 
+  // Plans selling below their normal price (e.g. a 100₮ test price left on by mistake).
+  const discounted = settings.plans.filter((plan) => plan.price < plan.defaultPrice);
+
   const toggleMaintenance = async () => {
     const next = !settings.maintenance;
     if (next && !confirm("Шинэчлэлтийн горим асаах уу? Админаас бусад хэрэглэгч сайтыг ашиглах боломжгүй болно.")) return;
+    if (!next && discounted.length > 0) {
+      const list = discounted.map((plan) => `${plan.title}: ${fmt(plan.price)}₮ (үндсэн ${fmt(plan.defaultPrice)}₮)`).join("\n");
+      if (!confirm(`Анхаар: үнэ үндсэн үнээс доогуур байна.\n${list}\n\nГоримыг унтраавал хэн ч энэ үнээр эрх авах боломжтой болно. Үргэлжлүүлэх үү?`)) return;
+    }
     setToggling(true);
     try { await patch({ maintenance: next }); } finally { setToggling(false); }
   };
@@ -102,6 +109,11 @@ export default function AdminSettingsPanel() {
                 : "Унтраалттай — сайт бүх хэрэглэгчдэд нээлттэй."}
             </p>
             <p className="mt-1 text-[11px] text-zinc-500">Өөрчлөлт бүх серверт ~10 секундэд хүрнэ. Горим асаалттай үед админууд /admin хаягаар орж нэвтэрнэ.</p>
+            {discounted.length > 0 && (
+              <p role="alert" className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+                Үнэ үндсэн үнээс доогуур байна: {discounted.map((plan) => `${plan.title} ${fmt(plan.price)}₮`).join(", ")}. {settings.maintenance ? "Горимыг унтраахаас өмнө үндсэн үнэ рүү буцаана уу." : "Одоо хэн ч энэ үнээр эрх авах боломжтой."}
+              </p>
+            )}
           </div>
           <button
             role="switch"

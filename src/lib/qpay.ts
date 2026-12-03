@@ -21,6 +21,7 @@ export type QPayInvoice = {
 export type QPayPaymentCheck = {
   paidAmount: number;
   paid: { paymentId: string; amount: number }[];
+  statuses: string[]; // payment_status of every payment row (NEW | FAILED | PAID | REFUNDED)
 };
 
 export class QPayError extends Error {
@@ -158,14 +159,15 @@ export async function checkInvoicePayment(invoiceId: string): Promise<QPayPaymen
     });
   } catch (error) {
     // 422 PAYMENT_NOTFOUND just means nothing has been paid on this invoice yet.
-    if (error instanceof QPayError && error.code === "PAYMENT_NOTFOUND") return { paidAmount: 0, paid: [] };
+    if (error instanceof QPayError && error.code === "PAYMENT_NOTFOUND") return { paidAmount: 0, paid: [], statuses: [] };
     throw error;
   }
   const paid = (data.rows || [])
     .filter((r) => r.payment_status === "PAID" && r.payment_id != null)
     .map((r) => ({ paymentId: String(r.payment_id), amount: Number(r.payment_amount) || 0 }));
   // Count only rows QPay marks PAID (ignore NEW/FAILED/REFUNDED and the aggregate paid_amount).
-  return { paidAmount: paid.reduce((sum, p) => sum + p.amount, 0), paid };
+  const statuses = (data.rows || []).map((r) => String(r.payment_status || "")).filter(Boolean);
+  return { paidAmount: paid.reduce((sum, p) => sum + p.amount, 0), paid, statuses };
 }
 
 export async function cancelInvoice(invoiceId: string): Promise<void> {

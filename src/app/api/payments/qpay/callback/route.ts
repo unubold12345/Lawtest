@@ -1,15 +1,19 @@
 import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rateLimit";
-import { settleQPayRequest } from "@/lib/payments";
+import { settleLoggedInvoice, settleQPayRequest } from "@/lib/payments";
 
-// QPay calls callback_url after a payment. The call itself is not trusted:
-// settleQPayRequest re-checks the invoice with POST /v2/payment/check before granting.
+// QPay calls callback_url after a payment. The call itself is not trusted: the invoice is
+// re-checked with POST /v2/payment/check before anything is granted.
+// rid = payment request, iid = invoice log row (absent on invoices created before the log).
 async function handle(req: Request) {
-  const rid = new URL(req.url).searchParams.get("rid") || "";
-  if (!rid || rid.length > 64) return new NextResponse("BAD_REQUEST", { status: 400 });
+  const params = new URL(req.url).searchParams;
+  const rid = params.get("rid") || "";
+  const iid = params.get("iid") || "";
+  if (!rid || rid.length > 64 || iid.length > 64) return new NextResponse("BAD_REQUEST", { status: 400 });
   if (!rateLimit(`qpay-callback:${rid}`, 10, 60_000)) return new NextResponse("TOO_MANY_REQUESTS", { status: 429 });
   try {
-    const { status } = await settleQPayRequest(rid);
+    let { status } = iid ? await settleLoggedInvoice(iid, rid) : await settleQPayRequest(rid);
+    if (status === "NOT_FOUND" && iid) ({ status } = await settleQPayRequest(rid));
     if (status === "NOT_FOUND") return new NextResponse("NOT_FOUND", { status: 404 });
     return new NextResponse("SUCCESS", { status: 200 });
   } catch (error) {

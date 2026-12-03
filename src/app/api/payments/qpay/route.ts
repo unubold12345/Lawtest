@@ -19,6 +19,12 @@ function callbackBase(req: Request) {
   return (process.env.QPAY_CALLBACK_BASE_URL || process.env.AUTH_URL || new URL(req.url).origin).replace(/\/+$/, "");
 }
 
+// A replaced invoice stays in the log as CANCELLED (unless it was already paid or failed).
+async function markReplaced(invoiceId: string) {
+  await prisma.qPayInvoiceLog.updateMany({ where: { invoiceId, status: { in: ["CREATING", "UNPAID"] } }, data: { status: "CANCELLED" } })
+    .catch((error) => console.error("[qpay] invoice log update failed", error));
+}
+
 function invoiceResponse(requestId: string, amount: number, inv: StoredInvoice) {
   return NextResponse.json({
     requestId, amount, status: "PENDING",
@@ -69,20 +75,32 @@ export async function POST(req: Request) {
     } catch {}
   }
 
+  // Every attempt is logged first (admins see failed ones too); the log id doubles as the
+  // unique sender_invoice_no and tells the callback exactly which invoice was paid.
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
+  const receiverCode = user?.phone || userId;
+  const log = await prisma.qPayInvoiceLog.create({ data: {
+    requestId: request.id, userId, planId: plan.id, editionId: plan.editionId, amount, receiverCode,
+  } });
   let invoice: QPayInvoice;
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
     invoice = await createInvoice({
-      senderInvoiceNo: `${request.id}-${Date.now().toString(36)}`,
-      receiverCode: user?.phone || userId,
+      senderInvoiceNo: log.id,
+      receiverCode,
       description: `Lexlab · ${getEdition(plan.editionId)?.title || plan.editionId} · ${plan.title}`,
       amount,
-      callbackUrl: `${callbackBase(req)}/api/payments/qpay/callback?rid=${encodeURIComponent(request.id)}`,
+      callbackUrl: `${callbackBase(req)}/api/payments/qpay/callback?rid=${encodeURIComponent(request.id)}&iid=${encodeURIComponent(log.id)}`,
     });
   } catch (error) {
     console.error("[qpay] invoice create failed", error);
+    const message = error instanceof Error ? error.message : String(error);
+    await prisma.qPayInvoiceLog.update({ where: { id: log.id }, data: { status: "FAILED", error: message.slice(0, 500) } }).catch(() => {});
     return NextResponse.json({ error: "QPay нэхэмжлэх үүсгэж чадсангүй. Дахин оролдоно уу." }, { status: 502 });
   }
+  await prisma.qPayInvoiceLog.update({
+    where: { id: log.id },
+    data: { invoiceId: invoice.invoiceId, senderInvoiceNo: log.id, status: "UNPAID" },
+  }).catch((error) => console.error("[qpay] invoice log update failed", error));
 
   const next: StoredInvoice = { ...invoice, createdAt: Date.now() };
   // Optimistic swap: if a parallel call already stored another invoice, keep that one.
@@ -92,12 +110,16 @@ export async function POST(req: Request) {
   });
   if (!swapped.count) {
     void cancelInvoice(invoice.invoiceId).catch(() => {});
+    await markReplaced(invoice.invoiceId);
     const current = await prisma.paymentRequest.findUnique({ where: { id: request.id } });
     if (current?.status === "APPROVED") return NextResponse.json({ paid: true });
     const cur = current?.qpayInvoice as StoredInvoice | null;
     if (current && cur) return invoiceResponse(current.id, current.amount, cur);
     return NextResponse.json({ error: "Дахин оролдоно уу" }, { status: 409 });
   }
-  if (request.qpayInvoiceId) void cancelInvoice(request.qpayInvoiceId).catch(() => {});
+  if (request.qpayInvoiceId) {
+    void cancelInvoice(request.qpayInvoiceId).catch(() => {});
+    await markReplaced(request.qpayInvoiceId);
+  }
   return invoiceResponse(request.id, amount, next);
 }

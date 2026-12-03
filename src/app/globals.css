@@ -3,6 +3,9 @@
 /* class-based dark mode — toggled via .dark on <html> */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* touch phones/tablets (where bank apps live) — not desktops or laptops */
+@custom-variant phone (@media (hover: none) and (pointer: coarse));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

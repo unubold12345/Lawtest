@@ -6,6 +6,7 @@ import { fetchQuestionsByIds } from "@/lib/fetchQuestionsByIds";
 import QuestionEditor, { AutoGrowTextarea } from "@/components/QuestionEditor";
 import { fixKey, pairFromRel } from "@/lib/categoryFix";
 import AdminSettingsPanel from "@/components/AdminSettingsPanel";
+import AdminQPayInvoices from "@/components/AdminQPayInvoices";
 
 type ErrorRow = { id: string; file: string; category: string; subCategory: string; question: string; optionsCount: number; answer: number | null; reason: string };
 type RecentUser = { id: string; phone: string | null; email: string; role: string; createdAt: string };
@@ -63,7 +64,7 @@ const SECTIONS: { id: TabId; label: string; desc: string }[] = [
   { id: "overview", label: "Тойм", desc: "Ерөнхий үзүүлэлт, сүүлийн идэвх" },
   { id: "activity", label: "Идэвх", desc: "v2 хуудсан дахь шууд хэрэглэгчийн идэвх" },
   { id: "users", label: "Хэрэглэгчид", desc: "Эрх, төлбөртэй хандалт удирдах" },
-  { id: "payments", label: "Төлбөр", desc: "Төлбөрийн хүсэлтүүдийг баталгаажуулах" },
+  { id: "payments", label: "Төлбөр", desc: "QPay нэхэмжлэхүүд, төлбөрийн хүсэлтүүд" },
   { id: "attempts", label: "Оролдлогууд", desc: "Хэрэглэгчдийн шалгалтын үр дүн" },
   { id: "questions", label: "Сорилгууд", desc: "Асуултын сан, чанарын хяналт" },
   { id: "reports", label: "Мэдээлэл", desc: "Хэрэглэгчдийн мэдээлсэн алдаа" },
@@ -1211,10 +1212,12 @@ export default function AdminClient() {
 
           {tab === "settings" && <AdminSettingsPanel />}
 
+          {tab === "payments" && <AdminQPayInvoices />}
+
           {tab === "payments" && (
             <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5 dark:bg-white/[0.04] dark:border-white/10">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-sm">Төлбөрийн хүсэлтүүд{pendingPayments > 0 ? ` · ${pendingPayments} хүлээгдэж буй` : ""}</h3>
+                <h3 className="font-semibold text-sm">Дансны шилжүүлгийн хүсэлтүүд{pendingPayments > 0 ? ` · ${pendingPayments} хүлээгдэж буй` : ""}</h3>
                 <div className="flex gap-1.5">
                   {(["PENDING", "all"] as const).map((f) => (
                     <button

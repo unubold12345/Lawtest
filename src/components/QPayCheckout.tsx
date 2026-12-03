@@ -133,9 +133,10 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
 
         <div className="mt-5 flex flex-col gap-5">
           {/* Every bank/wallet app QPay returned for this invoice. Per QPay docs the deeplinks are
-              used exactly as received, never built or edited here. Phones see them first. */}
+              used exactly as received, never built or edited here. Only touch phones/tablets get
+              them: on a computer the apps aren't installed, so the links would open nothing. */}
           {hasApps && (
-            <section aria-labelledby="qpay-apps" className="order-1 sm:order-2">
+            <section aria-labelledby="qpay-apps" className="hidden phone:block">
               <h3 id="qpay-apps" className="text-[15px] font-semibold">Банкаа сонгоно уу</h3>
               <ul className="mt-3 grid grid-cols-4 gap-x-1 gap-y-2 sm:grid-cols-6">
                 {invoice.urls.map((u) => (
@@ -154,7 +155,7 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
             </section>
           )}
 
-          <section aria-labelledby="qpay-qr" className="order-2 sm:order-1 flex flex-col items-center gap-4 rounded-2xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5 dark:border-white/10">
+          <section aria-labelledby="qpay-qr" className="flex flex-col items-center gap-4 rounded-2xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5 dark:border-white/10">
             {invoice.qrImage ? (
               <img src={`data:image/png;base64,${invoice.qrImage}`} alt="QPay QR код" width={200} height={200} className="h-[184px] w-[184px] shrink-0 rounded-xl bg-white p-2 sm:h-[176px] sm:w-[176px]" />
             ) : (
@@ -162,7 +163,7 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
             )}
             <div className="text-center sm:text-left">
               <h3 id="qpay-qr" className="text-[15px] font-semibold">QR уншуулна уу</h3>
-              <p className="mt-1 text-[13px] leading-5 text-zinc-600 dark:text-zinc-400">Банкны апп-ынхаа QR уншигчаар уншуулж төлнө.</p>
+              <p className="mt-1 text-[13px] leading-5 text-zinc-600 dark:text-zinc-400">Утсан дээрх банкны апп-аараа уншуулж төлнө.</p>
               <p className="mt-3 text-[13px] text-zinc-600 dark:text-zinc-400">Төлөх дүн</p>
               <p className="text-[26px] font-extrabold leading-tight tracking-tight tabular-nums">{priceFmt}₮</p>
             </div>

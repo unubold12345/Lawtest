@@ -391,3 +391,31 @@ model AppSetting {
   value     Json
   updatedAt DateTime @updatedAt
 }
+
+// Every QPay invoice the site tried to create, kept after it is paid, replaced or cancelled.
+// PaymentRequest only points at the current one; this is the full history for admins.
+model QPayInvoiceLog {
+  id              String    @id @default(cuid()) // also sent to QPay as sender_invoice_no
+  invoiceId       String?   @unique // QPay invoice_id; null when creating it failed
+  senderInvoiceNo String?
+  requestId       String
+  userId          String
+  planId          String
+  editionId       String
+  amount          Int
+  receiverCode    String?
+  status          String    @default("CREATING") // CREATING | UNPAID | PAID | FAILED | CANCELLED
+  paidAmount      Int       @default(0)
+  paymentId       String?
+  paymentStatus   String? // latest QPay payment_status seen: NEW | FAILED | PAID | REFUNDED
+  error           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  paidAt          DateTime?
+  checkedAt       DateTime?
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([requestId])
+  @@index([userId])
+}

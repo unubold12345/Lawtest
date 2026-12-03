@@ -5,6 +5,7 @@ import { refreshOverrides } from "@/lib/questionOverrides";
 import type { Question } from "@/types/question";
 import type { IndexRow, QuestionPool } from "@/lib/questionIndex";
 import BrowseClient from "@/components/BrowseClient";
+import { isFreeCategory } from "@/lib/access";
 
 // Shared server view for /browse (answered) and /browse/unanswered.
 export default async function BrowsePage({ pool }: { pool: QuestionPool }) {
@@ -27,7 +28,9 @@ export default async function BrowsePage({ pool }: { pool: QuestionPool }) {
     .filter(inPool)
     .slice(0, 20)
     .map((r) => byId.get(r[0]))
-    .filter((q): q is Question => !!q);
+    // This page is cached and served to everyone, so it may only carry free-category content.
+    // Paid questions are fetched per user from /api/questions, which checks the entitlement.
+    .filter((q): q is Question => !!q && isFreeCategory(q.category));
   return (
     <div className="mx-auto max-w-6xl px-1 sm:px-6 py-4 sm:py-8">
       <div>
