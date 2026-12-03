@@ -104,16 +104,16 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
   if (invoice) {
     return (
       <div className="space-y-4">
-        {/* Phones: QPay's own bank/wallet picker page for this invoice (qpay.mn/q). Opens in a new tab
-            so this one keeps watching and unlocks access as soon as the payment lands. */}
+        {/* QPay's own bank/wallet picker page for this invoice (qpay.mn/q), on every screen size.
+            Opens in a new tab so this one keeps watching and unlocks access as soon as the payment lands. */}
         {invoice.shortUrl && (
           <a
             href={invoice.shortUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-indigo-600 px-4 py-3 text-center text-[15px] font-semibold text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 sm:hidden dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500"
+            className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-indigo-600 px-4 py-3 text-center text-[15px] font-semibold text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500"
           >
-            Банкны апп сонгох →
+            Хэтэвч / банкны апп сонгох →
           </a>
         )}
         <div className="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-4 dark:border-white/15">
@@ -128,7 +128,7 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
         </div>
 
         {!invoice.shortUrl && invoice.urls.length > 0 && (
-          <div className="sm:hidden">
+          <div>
             <p className="mb-2 text-[12px] font-medium text-zinc-600 dark:text-zinc-400">Эсвэл банкны апп сонгох:</p>
             <div className="grid grid-cols-4 gap-2">
               {invoice.urls.map((u) => (
