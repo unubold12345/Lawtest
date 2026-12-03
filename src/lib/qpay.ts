@@ -140,7 +140,7 @@ export async function createInvoice(input: {
     invoiceId: data.invoice_id,
     qrText: data.qr_text,
     qrImage: data.qr_image || "",
-    shortUrl: data.qPay_shortUrl || null,
+    shortUrl: typeof data.qPay_shortUrl === "string" && data.qPay_shortUrl.startsWith("https://") ? data.qPay_shortUrl : null,
     urls: (data.urls || [])
       .filter((u) => typeof u.link === "string" && u.link)
       .map((u) => ({ name: u.name || "", description: u.description || u.name || "", logo: u.logo || "", link: u.link! })),
