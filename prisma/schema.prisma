@@ -287,10 +287,12 @@ model PaymentRequest {
   qpayPaymentId String?
   createdAt DateTime @default(now())
   decidedAt DateTime?
+  updatedAt DateTime @default(now()) @updatedAt // cursor for the Lacerta payments feed
 
   @@index([status, createdAt])
   @@index([userId])
   @@index([editionId, status])
+  @@index([updatedAt, id])
 }
 
 // A purchase grants one edition. paidAt on User is legacy 2026 compatibility only.
