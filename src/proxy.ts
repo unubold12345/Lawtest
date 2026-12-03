@@ -11,10 +11,9 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Max-Age": "86400",
 };
 
-// Reachable by everyone during maintenance: the notice itself, sign-in (so admins can log in),
+// Reachable by everyone during maintenance: sign-in (admins reach it from /admin),
 // QPay's server callback (verifies the payment with QPay itself) and the key-protected revenue API.
 const MAINTENANCE_OPEN = [
-  /^\/maintenance$/,
   /^\/login(\/|$)/,
   /^\/api\/auth\//,
   /^\/api\/otp\//,
@@ -38,18 +37,39 @@ async function maintenanceOn(): Promise<boolean> {
   return flag.on;
 }
 
-// Reads the role from the Auth.js session JWT (refreshed from the DB by the jwt callback) — no DB hit.
-async function isAdmin(request: NextRequest): Promise<boolean> {
+// Reads the Auth.js session JWT (role is refreshed from the DB by the jwt callback) — no DB hit.
+async function sessionRole(request: NextRequest): Promise<string | null> {
   const secret = process.env.AUTH_SECRET;
-  if (!secret) return false;
+  if (!secret) return null;
   const secureCookie = request.cookies.getAll().some((c) => c.name.startsWith("__Secure-authjs.session-token"));
   try {
     const token = await getToken({ req: request, secret, secureCookie });
-    return token?.role === "ADMIN";
+    return token ? String(token.role || "USER") : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+// Standalone page: no site header, links or scripts — only the notice.
+const MAINTENANCE_HTML = `<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Шинэчлэлт хийгдэж байна</title>
+<style>
+html, body { height: 100%; margin: 0; }
+body { display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
+  background: #ffffff; color: #18181b; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { margin: 0; text-align: center; font-size: clamp(1.5rem, 5vw, 2.25rem); font-weight: 800; letter-spacing: -0.01em; }
+@media (prefers-color-scheme: dark) { body { background: #0a0a0f; color: #f4f4f5; } }
+</style>
+</head>
+<body><h1>Шинэчлэлт хийгдэж байна</h1></body>
+</html>`;
+
+const MAINTENANCE_HEADERS = { "Retry-After": "300", "Cache-Control": "no-store" };
 
 function withCors(response: NextResponse) {
   for (const [key, value] of Object.entries(CORS_HEADERS)) response.headers.set(key, value);
@@ -63,16 +83,16 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
   }
 
-  if (!MAINTENANCE_OPEN.some((re) => re.test(path)) && await maintenanceOn() && !await isAdmin(request)) {
-    if (isApi) {
-      return withCors(NextResponse.json(
-        { error: "Шинэчлэлт хийгдэж байна. Түр хүлээгээд дахин оролдоно уу.", maintenance: true },
-        { status: 503, headers: { "Retry-After": "300", "Cache-Control": "no-store" } },
-      ));
+  if (!MAINTENANCE_OPEN.some((re) => re.test(path)) && await maintenanceOn()) {
+    const role = await sessionRole(request);
+    // Admins use everything. Logged-out visitors may open /admin, the admins' way in to sign in.
+    const allowed = role === "ADMIN" || (role === null && path === "/admin");
+    if (!allowed) {
+      if (isApi) {
+        return withCors(NextResponse.json({ error: "Шинэчлэлт хийгдэж байна", maintenance: true }, { status: 503, headers: MAINTENANCE_HEADERS }));
+      }
+      return new NextResponse(MAINTENANCE_HTML, { status: 503, headers: { ...MAINTENANCE_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
     }
-    const response = NextResponse.rewrite(new URL("/maintenance", request.url));
-    response.headers.set("Cache-Control", "no-store");
-    return response;
   }
 
   return isApi ? withCors(NextResponse.next()) : NextResponse.next();

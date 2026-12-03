@@ -18,7 +18,7 @@ export default async function AdminPage() {
       <div className="mx-auto max-w-md mt-10 mx-4 sm:mx-auto rounded-2xl border border-zinc-200 bg-white p-6 sm:p-8 dark:border-white/10 dark:bg-white/[0.04]">
         <h1 className="text-lg font-semibold">Админ — нэвтрэх шаардлагатай</h1>
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Энэ хуудас зөвхөн ADMIN эрхтэй хэрэглэгчид нээлттэй.</p>
-        <Link href="/login" className="mt-4 inline-flex rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-400 dark:hover:to-violet-400">Нэвтрэх</Link>
+        <Link href="/login?next=/admin" className="mt-4 inline-flex rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:hover:from-indigo-400 dark:hover:to-violet-400">Нэвтрэх</Link>
       </div>
     );
   }
