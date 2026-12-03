@@ -49,12 +49,7 @@ export default function PlanCheckoutContent({ plan, edition, freeCount, authed, 
           plan={plan}
           edition={edition}
           price={plan.price}
-          footnote={
-            <>
-              {free && <p>Одоо үнэгүй: {free}{freeCount !== null && ` (${freeCount} сорилго)`}.</p>}
-              <p className={free ? "mt-1" : ""}>Зөвхөн энэ хувилбарт үйлчилнэ. Бусад шалгалт, шинэ оны хувилбар тусдаа.</p>
-            </>
-          }
+          footnote={free ? <p>Одоо үнэгүй: {free}{freeCount !== null && ` (${freeCount} сорилго)`}.</p> : undefined}
         />
 
         <section aria-labelledby="qpay-title" className="rounded-[22px] border border-zinc-200 bg-white p-5 sm:p-7 dark:border-white/10 dark:bg-white/[0.03]">

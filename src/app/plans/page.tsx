@@ -17,9 +17,6 @@ export default async function PlansPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-16">
       <h1 className="text-[28px] font-extrabold tracking-tight sm:text-4xl">Төлөвлөгөө, үнэ</h1>
-      <p className="mt-3 max-w-xl text-[15px] leading-7 text-zinc-600 dark:text-zinc-400">
-        Эрх бүр нэг шалгалтын нэг оны хувилбарт үйлчилнэ. Нэг удаа төлөөд хугацаагүй ашиглана.
-      </p>
 
       <div className="mt-8 grid gap-6 sm:mt-10">
         {EXAM_PLANS.map((plan) => {

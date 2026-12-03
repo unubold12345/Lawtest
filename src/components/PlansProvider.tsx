@@ -112,8 +112,7 @@ export default function PlansProvider({ children, prices = {} }: { children: Rea
           <button ref={closeRef} autoFocus aria-label="Төлөвлөгөө хаах" onClick={() => setSelection(null)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 hover:bg-zinc-100 dark:border-white/15 dark:hover:bg-white/5">✕</button>
         </div>
         {plan ? <Checkout key={plan.id} plan={plan} onPaid={() => { void update(); }} /> : <div className="p-4 sm:p-8">
-          <p className="max-w-xl px-1 text-[15px] leading-7 text-zinc-600 dark:text-zinc-400">Эрх бүр нэг шалгалтын нэг оны хувилбарт үйлчилнэ. Нэг удаа төлөөд хугацаагүй ашиглана.</p>
-          <div className="mt-6 grid gap-5">{EXAM_PLANS.map((item) => {
+          <div className="grid gap-5">{EXAM_PLANS.map((item) => {
             const edition = getEdition(item.editionId)!;
             const owned = ownsEdition(edition.id, user || {});
             return <PlanPass key={item.id} wide plan={item} edition={edition} price={prices[item.id] ?? item.price} owned={owned} sealId={`modal-${item.id}`}

@@ -137,7 +137,6 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
           {hasApps && (
             <section aria-labelledby="qpay-apps" className="order-1 sm:order-2">
               <h3 id="qpay-apps" className="text-[15px] font-semibold">Банкаа сонгоно уу</h3>
-              <p className="mt-0.5 text-[13px] text-zinc-600 dark:text-zinc-400">Апп нээгдээд {priceFmt}₮-ийн төлбөр бэлэн болно.</p>
               <ul className="mt-3 grid grid-cols-4 gap-x-1 gap-y-2 sm:grid-cols-6">
                 {invoice.urls.map((u) => (
                   <li key={u.name + u.link}>
@@ -192,7 +191,6 @@ export default function QPayCheckout({ authed, planId, amount, onPaid }: { authe
       <button onClick={start} disabled={busy || !accepted} className={`${primaryButton} mt-4`}>
         {busy ? "Нэхэмжлэх үүсгэж байна…" : `QPay-ээр ${priceFmt}₮ төлөх`}
       </button>
-      <p className="mt-3 text-center text-[13px] text-zinc-500">Дарахад банкны апп-ууд болон QR код гарч ирнэ.</p>
       {err && <p role="alert" className="mt-2 text-center text-[13px] text-rose-600 dark:text-rose-400">{err}</p>}
       <TermsModal open={termsOpen} onClose={() => setTermsOpen(false)} />
     </div>
