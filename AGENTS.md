@@ -12,7 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 The Lacerta desktop app shows Lexlab's version and latest update notes on its project page. It reads them from this repository's GitHub Releases (the newest release's tag is the version, its body is the notes), so a change that reaches `main` without a release is invisible there.
 
-- Every change pushed to `main` ships with a version bump and a release. Bump `version` in `package.json` and `package-lock.json` (`npm version <x.y.z> --no-git-tag-version`) in the same PR as the change.
+- Every change pushed to `main` that a user or admin could notice ships with a version bump and a release. Bump `version` in `package.json` and `package-lock.json` (`npm version <x.y.z> --no-git-tag-version`) in the same PR as the change.
 - Patch (`1.4.0` → `1.4.1`) for fixes, wording and small additions. Minor (`1.4.0` → `1.5.0`) only for a new feature users or admins would name. Ask before a minor or major bump.
 - After the merge, publish a GitHub release tagged `v<version>` on the merged `main` commit, marked latest. Give it a short plain title and 2–5 bullets written for the person reading them in Lacerta: what changed for users and admins, not file names or commit messages.
 - Include changes merged since the previous release that never got their own notes.
+- Skip the bump and the release for commits that change nothing a user or admin would see: configuration, documentation, `.env.example`, tests, tooling and these rules. Say in the reply that it was skipped and why.
