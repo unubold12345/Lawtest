@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { getEdition, LEGACY_EDITION_ID } from "./catalog";
 import { checkInvoicePayment, type QPayPaymentCheck } from "./qpay";
 import { notifyAdmin } from "./notify";
+import { extraPayments } from "./doublePayment";
 
 type GrantTarget = { userId: string; editionId: string; planId: string };
 
@@ -61,6 +62,32 @@ async function approveRequest(request: PaymentRequest, paymentId: string | null)
     const user = await prisma.user.findUnique({ where: { id: request.userId }, select: { phone: true, email: true } });
     await notifyAdmin(`✅ QPay · ${getEdition(request.editionId)?.title || request.editionId} · ${request.amount}₮ · ${user?.phone || user?.email || request.userId}`);
   }
+  return approved;
+}
+
+// Tells the admin about money that arrived on top of the payment that opened access (an old QR
+// paid after it was replaced, or one invoice paid twice) so it can be refunded. Access is not
+// granted again. Never throws: an alert must not turn a settled payment into an error.
+async function alertExtraPayments(request: PaymentRequest, invoiceId: string, paid: QPayPaymentCheck["paid"], approvedWith: string | null | undefined) {
+  try {
+    let accepted: string | null = approvedWith ?? null;
+    if (approvedWith === undefined) {
+      const current = await prisma.paymentRequest.findUnique({ where: { id: request.id }, select: { status: true, qpayPaymentId: true } });
+      if (current?.status !== "APPROVED") return;
+      accepted = current.qpayPaymentId;
+    }
+    const extra = extraPayments(paid, accepted);
+    if (!extra.length) return;
+    const user = await prisma.user.findUnique({ where: { id: request.userId }, select: { phone: true, email: true } });
+    await notifyAdmin([
+      "⚠️ QPay давхар төлбөр — буцаалт шаардлагатай эсэхийг шалгана уу",
+      `${getEdition(request.editionId)?.title || request.editionId} · ${extra.reduce((sum, p) => sum + p.amount, 0)}₮ · ${user?.phone || user?.email || request.userId}`,
+      `Нэхэмжлэх: ${invoiceId}`,
+      `Төлбөр: ${extra.map((p) => p.paymentId).join(", ")}`,
+    ].join("\n"));
+  } catch (error) {
+    console.error("[qpay] duplicate payment alert failed", invoiceId, error);
+  }
 }
 
 // Asks QPay about one invoice, logs the answer and, if it was paid in full (for that invoice's
@@ -75,7 +102,11 @@ async function settleInvoice(invoiceId: string, amount: number, requestId: strin
   const request = await prisma.paymentRequest.findUnique({ where: { id: requestId } });
   if (!request) return { status: "NOT_FOUND" };
   if (amount <= 0 || check.paidAmount < amount) return requestStatus(request);
-  await approveRequest(request, check.paid[0]?.paymentId ?? null);
+  const paymentId = check.paid[0]?.paymentId ?? null;
+  const approved = await approveRequest(request, paymentId);
+  // Approved here: only further payments on this invoice are extra. Already approved: compare
+  // with the payment stored on the request (a retried callback for it is not a duplicate).
+  await alertExtraPayments(request, invoiceId, check.paid, approved ? paymentId : undefined);
   return { status: "APPROVED" };
 }
 
