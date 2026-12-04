@@ -17,3 +17,11 @@ The Lacerta desktop app shows Lexlab's version and latest update notes on its pr
 - After the merge, publish a GitHub release tagged `v<version>` on the merged `main` commit, marked latest. Give it a short plain title and 2–5 bullets written for the person reading them in Lacerta: what changed for users and admins, not file names or commit messages.
 - Include changes merged since the previous release that never got their own notes.
 - Skip the bump and the release for commits that change nothing a user or admin would see: configuration, documentation, `.env.example`, tests, tooling and these rules. Say in the reply that it was skipped and why.
+
+# Deployments
+
+Every Vercel build costs credits. `vercel.json` turns off deployments for every branch except `main`, and `scripts/vercel-ignore.sh` skips builds on `main` when only documentation changed.
+
+- Push and merge as rarely as possible: one push and one merge per piece of work, with the version bump and any rule or doc edits in the same push. Ask before each push or merge.
+- Do not push documentation-only or config-only commits on their own; keep them local until the next real change.
+- PR branches get no Vercel preview and no build check, so run `npm run build` locally before asking to merge.
