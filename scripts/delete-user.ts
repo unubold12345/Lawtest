@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { hasPaymentRecords } from "../src/lib/paymentRecords";
 const prisma = new PrismaClient();
 
 function normalizePhone(raw: string) {
@@ -23,6 +24,10 @@ async function main() {
   }
   if (!user) {
     console.error(`User not found for phone ${phone}`);
+    process.exit(1);
+  }
+  if (await hasPaymentRecords(prisma, user.id)) {
+    console.error(`Not deleted: ${phone} has paid. Payment records have to be kept (QPay contract 8.4).`);
     process.exit(1);
   }
   const deleted = await prisma.user.delete({ where: { id: user.id } });

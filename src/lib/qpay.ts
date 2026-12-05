@@ -5,6 +5,9 @@
 // - Reuse the token until it expires; on 401/403 drop it, fetch a new one and retry once.
 // - Never trust a callback by itself: confirm with POST /v2/payment/check.
 import "server-only";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "./prisma";
+import { seal, sealKey, unseal } from "./tokenSeal";
 
 const DEFAULT_BASE_URL = "https://merchant.qpay.mn";
 
@@ -45,10 +48,49 @@ export function qpayConfigured(): boolean {
   return !!(process.env.QPAY_CLIENT_ID && process.env.QPAY_CLIENT_SECRET && process.env.QPAY_INVOICE_CODE);
 }
 
-// Per server instance. Serverless cold starts simply fetch a new token.
+// The token is shared by every server instance through the AppSetting table, so a cold start
+// reuses the current token instead of asking QPay for a new one (contract 6.3.4). It is stored
+// AES-256-GCM sealed; the key is derived from the QPay credentials and never stored (contract 8.2).
 type TokenState = { token: string; expiresAt: number; refreshToken: string | null; refreshExpiresAt: number };
+const TOKEN_SETTING = "qpayToken";
 let cached: TokenState | null = null;
 let inflight: Promise<string> | null = null;
+
+function tokenSealKey() {
+  const { baseUrl, clientId, clientSecret } = config();
+  return sealKey(baseUrl, clientId, clientSecret);
+}
+
+// Never throws: without the shared copy each instance simply keeps its own token, as before.
+async function readSharedToken(): Promise<TokenState | null> {
+  try {
+    const row = await prisma.appSetting.findUnique({ where: { key: TOKEN_SETTING } });
+    const sealed = (row?.value as { sealed?: unknown } | null)?.sealed;
+    if (typeof sealed !== "string") return null;
+    const plain = unseal(sealed, tokenSealKey());
+    if (!plain) return null;
+    const state = JSON.parse(plain) as Partial<TokenState>;
+    if (typeof state.token !== "string" || !state.token || typeof state.expiresAt !== "number") return null;
+    return {
+      token: state.token,
+      expiresAt: state.expiresAt,
+      refreshToken: typeof state.refreshToken === "string" ? state.refreshToken : null,
+      refreshExpiresAt: typeof state.refreshExpiresAt === "number" ? state.refreshExpiresAt : 0,
+    };
+  } catch (error) {
+    console.error("[qpay] shared token read failed", error);
+    return null;
+  }
+}
+
+async function writeSharedToken(state: TokenState) {
+  try {
+    const value: Prisma.InputJsonValue = { sealed: seal(JSON.stringify(state), tokenSealKey()) };
+    await prisma.appSetting.upsert({ where: { key: TOKEN_SETTING }, create: { key: TOKEN_SETTING, value }, update: { value } });
+  } catch (error) {
+    console.error("[qpay] shared token write failed", error);
+  }
+}
 
 // expires_in / refresh_expires_in are Unix timestamps in seconds.
 function toMs(ts: unknown, fallbackMs: number) {
@@ -75,9 +117,21 @@ async function tokenCall(path: string, authorization: string): Promise<string> {
   return data.access_token;
 }
 
-async function fetchToken(): Promise<string> {
+// `rejected` is a token QPay just answered 401/403 to: it must not be used again.
+async function fetchToken(rejected?: string): Promise<string> {
+  // Another instance may already hold a valid token — use it before asking QPay for anything.
+  const shared = await readSharedToken();
+  if (shared && shared.expiresAt > Date.now() && shared.token !== rejected) {
+    cached = shared;
+    return shared.token;
+  }
+  const token = await requestToken(rejected ? null : cached ?? shared);
+  if (cached) await writeSharedToken(cached);
+  return token;
+}
+
+async function requestToken(prev: TokenState | null): Promise<string> {
   // Docs: don't request new tokens repeatedly — extend with the refresh token while it's valid.
-  const prev = cached;
   if (prev?.refreshToken && prev.refreshExpiresAt > Date.now()) {
     try { return await tokenCall("/v2/auth/refresh", `Bearer ${prev.refreshToken}`); } catch {}
   }
@@ -85,16 +139,17 @@ async function fetchToken(): Promise<string> {
   return tokenCall("/v2/auth/token", `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`);
 }
 
-async function accessToken(): Promise<string> {
-  if (cached && cached.expiresAt > Date.now()) return cached.token;
-  if (!inflight) inflight = fetchToken().finally(() => { inflight = null; });
+async function accessToken(rejected?: string): Promise<string> {
+  if (cached && cached.expiresAt > Date.now() && cached.token !== rejected) return cached.token;
+  if (!inflight) inflight = fetchToken(rejected).finally(() => { inflight = null; });
   return inflight;
 }
 
 async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
   const { baseUrl } = config();
+  let rejected: string | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const token = await accessToken();
+    const token = await accessToken(rejected);
     const res = await fetch(`${baseUrl}${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
@@ -103,7 +158,10 @@ async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body?
       signal: AbortSignal.timeout(20000),
     });
     if ((res.status === 401 || res.status === 403) && attempt === 0) {
-      cached = null; // token may be revoked/expired early — retry once with a fresh one
+      // Token may be revoked/expired early — retry once with another one (the shared copy if
+      // another instance already replaced it, otherwise a fresh one).
+      if (cached?.token === token) cached = null;
+      rejected = token;
       continue;
     }
     const text = await res.text();

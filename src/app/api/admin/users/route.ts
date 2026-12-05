@@ -1,4 +1,5 @@
 import { getPlan, getEdition, LEGACY_EDITION_ID, LEGACY_PLAN_ID } from "@/lib/catalog";
+import { hasPaymentRecords, PAYMENT_RECORDS_KEPT } from "@/lib/paymentRecords";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin";
@@ -121,7 +122,13 @@ export async function DELETE(req: Request) {
       const admins = await prisma.user.count({ where: { role: "ADMIN" } });
       if (admins <= 1) return NextResponse.json({ error: "Сүүлийн админыг устгах боломжгүй" }, { status: 400 });
     }
-    await prisma.user.delete({ where: { id } });
+    // Deleting a user cascades to their payment requests; sales records have to be kept.
+    const deleted = await prisma.$transaction(async (tx) => {
+      if (await hasPaymentRecords(tx, id)) return false;
+      await tx.user.delete({ where: { id } });
+      return true;
+    });
+    if (!deleted) return NextResponse.json({ error: PAYMENT_RECORDS_KEPT }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("admin/users DELETE", e);
