@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getMaintenance } from "@/lib/settings";
+import { readSharedMaintenance, resolveMaintenance, writeSharedMaintenance } from "@/lib/maintenanceCache";
 
 // CORS for the Expo app (native ignores it; Expo web needs it).
 // Bearer auth is used for mobile, so a wildcard origin is safe here — no cookies.
@@ -26,12 +27,14 @@ const MAINTENANCE_OPEN = [
 const FLAG_TTL_MS = 10_000;
 let flag: { on: boolean; at: number } | null = null;
 
-// Cached per instance so most requests skip the database. Fails open: a DB hiccup
-// must not lock everyone out (keeps the last known value when there is one).
+// Cached per instance, then read from the shared copy in the Runtime Cache; Postgres is asked
+// only when that copy is missing, so ordinary traffic never touches the database here.
+// Fails open: a DB hiccup must not lock everyone out (keeps the last known value when there is one).
 async function maintenanceOn(): Promise<boolean> {
   if (flag && Date.now() - flag.at < FLAG_TTL_MS) return flag.on;
   try {
-    flag = { on: await getMaintenance(), at: Date.now() };
+    const on = await resolveMaintenance({ readShared: readSharedMaintenance, writeShared: writeSharedMaintenance, readDatabase: getMaintenance });
+    flag = { on, at: Date.now() };
   } catch (error) {
     console.error("[proxy] maintenance flag unavailable", error);
     flag = { on: flag?.on ?? false, at: Date.now() };

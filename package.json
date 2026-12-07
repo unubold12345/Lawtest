@@ -13,6 +13,7 @@
     "@auth/prisma-adapter": "^2.11.3",
     "@aws-sdk/client-sns": "^3.1127.0",
     "@prisma/client": "6.16.2",
+    "@vercel/functions": "^3.12.1",
     "bcryptjs": "^3.0.3",
     "firebase": "^12.19.0",
     "jose": "^6.2.12",

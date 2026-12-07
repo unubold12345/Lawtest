@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import BrowsePage from "@/components/BrowsePage";
 
-export const revalidate = 300;
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "Бүх сорилго",

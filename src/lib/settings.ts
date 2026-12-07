@@ -12,7 +12,7 @@ export const MAX_PLAN_PRICE = 10_000_000;
 
 export type PlanPrices = Record<string, number>;
 
-function defaultPrices(): PlanPrices {
+export function defaultPlanPrices(): PlanPrices {
   return Object.fromEntries(EXAM_PLANS.map((plan) => [plan.id, plan.price]));
 }
 
@@ -37,18 +37,25 @@ export async function setMaintenance(enabled: boolean): Promise<void> {
 // Current price per plan: admin override if set, otherwise the catalog default.
 // Falls back to catalog prices if the database is unreachable (e.g. during a build).
 export async function getPlanPrices(): Promise<PlanPrices> {
-  const prices = defaultPrices();
   try {
-    const rows = await prisma.appSetting.findMany({ where: { key: { startsWith: PRICE_PREFIX } } });
-    for (const row of rows) {
-      const planId = row.key.slice(PRICE_PREFIX.length);
-      const price = readPrice(row.value);
-      if (planId in prices && price !== null) prices[planId] = price;
-    }
+    return { ...defaultPlanPrices(), ...(await loadPlanPriceOverrides()) };
   } catch (error) {
     console.error("[settings] plan prices unavailable, using catalog defaults", error);
+    return defaultPlanPrices();
   }
-  return prices;
+}
+
+// Admin-set prices only, straight from Postgres. Throws when the database is unreachable.
+export async function loadPlanPriceOverrides(): Promise<PlanPrices> {
+  const known = defaultPlanPrices();
+  const overrides: PlanPrices = {};
+  const rows = await prisma.appSetting.findMany({ where: { key: { startsWith: PRICE_PREFIX } } });
+  for (const row of rows) {
+    const planId = row.key.slice(PRICE_PREFIX.length);
+    const price = readPrice(row.value);
+    if (planId in known && price !== null) overrides[planId] = price;
+  }
+  return overrides;
 }
 
 // The plan as it is sold right now. Always use this (not getPlan) when charging.

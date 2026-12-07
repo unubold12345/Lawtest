@@ -4,7 +4,7 @@ import { buildIndex } from "@/lib/questionIndexServer";
 import { refreshOverrides } from "@/lib/questionOverrides";
 import QuizClient from "@/components/QuizClient";
 
-export const revalidate = 300;
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "Шалгалт өгөх",

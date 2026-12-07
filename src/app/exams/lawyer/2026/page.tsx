@@ -10,7 +10,8 @@ import { EXAM, examPhase } from "@/lib/exam";
 import HomePlanPromo from "@/components/HomePlanPromo";
 
 // static/ISR: per-user bits (promo/locks) are client-side so first paint is cached for everyone
-export const revalidate = 300;
+// Once a day: the countdown and exam phase are computed at render. The page reads no database.
+export const revalidate = 86400;
 
 export default async function Home() {
   const { questions } = loadQuestions();

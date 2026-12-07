@@ -4,7 +4,7 @@ import { buildIndex } from "@/lib/questionIndexServer";
 import { refreshOverrides } from "@/lib/questionOverrides";
 import StudyClient from "@/components/StudyClient";
 
-export const revalidate = 300;
+export const revalidate = false;
 
 export const metadata: Metadata = {
   title: "v2",

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getEdition, LEGACY_EDITION_ID } from "@/lib/catalog";
-import { getEffectivePlan } from "@/lib/settings";
+import { getDisplayPlan } from "@/lib/planPricesCache";
 import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 import { auth } from "@/lib/auth";
@@ -16,7 +16,7 @@ export const metadata = {
 
 export default async function PlanPage({ params }: { params: Promise<{ planId: string }> }) {
   const { planId } = await params;
-  const plan = await getEffectivePlan(planId);
+  const plan = await getDisplayPlan(planId);
   if (!plan) notFound();
   const edition = getEdition(plan.editionId);
   if (!edition) notFound();
