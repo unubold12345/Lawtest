@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getMaintenance } from "@/lib/settings";
 import { readSharedMaintenance, resolveMaintenance, writeSharedMaintenance } from "@/lib/maintenanceCache";
+import { isMembersOnlyPath, returnPath } from "@/lib/memberLink";
 
 // CORS for the Expo app (native ignores it; Expo web needs it).
 // Bearer auth is used for mobile, so a wildcard origin is safe here — no cookies.
@@ -98,6 +99,15 @@ export async function proxy(request: NextRequest) {
       }
       return new NextResponse(MAINTENANCE_HTML, { status: 503, headers: { ...MAINTENANCE_HEADERS, "Content-Type": "text/html; charset=utf-8" } });
     }
+  }
+
+  // Members-only pages: a signed-out visitor goes to the login page and comes back afterwards.
+  // The session is read from the cookie's JWT, so this costs no database query.
+  if (!isApi && isMembersOnlyPath(path) && (await sessionRole(request)) === null) {
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = `?next=${encodeURIComponent(returnPath(path, request.nextUrl.search))}`;
+    return NextResponse.redirect(login, { headers: { "Cache-Control": "no-store" } });
   }
 
   return isApi ? withCors(NextResponse.next()) : NextResponse.next();
