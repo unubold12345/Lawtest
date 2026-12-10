@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { notifyAdmin } from "@/lib/notify";
 import { getPlan, getEdition, LEGACY_PLAN_ID } from "@/lib/catalog";
 import { getEffectivePlan } from "@/lib/settings";
+import { getDisplayPlan } from "@/lib/planPricesCache";
 import { ownsEdition } from "@/lib/access";
 import { userAccessScope } from "@/lib/entitlements";
 
@@ -18,7 +19,9 @@ export async function GET(req: Request) {
     where: { userId, editionId: plan.editionId }, orderBy: { createdAt: "desc" },
     select: { id: true, status: true, createdAt: true, planId: true, editionId: true, amount: true, provider: true },
   });
-  return NextResponse.json({ hasPaid, request, planId: plan.id, editionId: plan.editionId });
+  // The current (admin-set) price, for clients that cannot read it from the page (mobile app).
+  const price = (await getDisplayPlan(plan.id))?.price ?? plan.price;
+  return NextResponse.json({ hasPaid, request, planId: plan.id, editionId: plan.editionId, price });
 }
 
 export async function POST(req: Request) {
