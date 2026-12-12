@@ -73,6 +73,19 @@ Exceptions:
 - Flat `data/*.json` (e.g. `Гэр бүл.json`) -> `category` from filename.
 - `data/questions.json` legacy -> keeps embedded `category`.
 
+## Answers and editing
+
+These JSON files are the only place questions and answers are stored. The site does not read
+question edits from the database, and does not save them there.
+
+- `II. …` and `III. …` are the banks the book prints without an answer key. Their questions stay on
+  the «Хариултгүй сорилго» page even when `answer` is filled in (`isOpenBank` in
+  `src/lib/questionIndex.ts`).
+- In `1. …`–`4. …` the correct option is always the last of the four (`"answer": 3`).
+- To change a question, edit its JSON file. Or run `npm run dev`, sign in as an admin and press
+  «✎ Засах»: that rewrites the JSON file. The live site has no edit buttons; a change reaches it
+  with the next commit and deploy.
+
 ## Supported formats
 
 ### 1) `<Main>/<Sub>.json` — preferred

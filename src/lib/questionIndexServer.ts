@@ -1,12 +1,11 @@
-import { fileAnsweredIds, loadQuestions } from "@/lib/questions";
-import { overrideHasAnswer } from "@/lib/questionOverrides";
+import { loadQuestions } from "@/lib/questions";
 import type { Question } from "@/types/question";
 import { classifyQType } from "@/lib/qtype";
-import type { IndexData, IndexMain, IndexRow, IndexSub } from "@/lib/questionIndex";
+import { isOpenBank, type IndexData, type IndexMain, type IndexRow, type IndexSub } from "@/lib/questionIndex";
 
 // Server-only builder for the lightweight question index (see questionIndex.ts).
 
-function hasFileAnswer(q: Question): boolean {
+function hasAnswer(q: Question): boolean {
   const a = q.answer;
   return typeof a === "number" || (Array.isArray(a) && a.length > 0);
 }
@@ -57,13 +56,12 @@ export function buildIndex(): IndexData {
     subIdx.push(new Map(m.subs.map((s, j) => [s.name, j])));
   });
 
-  const fileAnswered = fileAnsweredIds();
   const rows: IndexRow[] = questions.map((q) => {
     const cat = q.category || "";
     const m = mainIdx.get(cat) ?? -1;
     const s = m >= 0 && q.subCategory ? (subIdx[m].get(q.subCategory) ?? -1) : -1;
-    const adminAdded = overrideHasAnswer(q.id) && !fileAnswered.has(q.id);
-    return [q.id, m, s, hasFileAnswer(q) ? 1 : 0, classifyQType(q.question) === "case" ? 1 : 0, adminAdded ? 1 : 0];
+    const answered = hasAnswer(q);
+    return [q.id, m, s, answered ? 1 : 0, classifyQType(q.question) === "case" ? 1 : 0, answered && isOpenBank(cat) ? 1 : 0];
   });
 
   lastSrc = questions;

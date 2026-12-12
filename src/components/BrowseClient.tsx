@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import type { Question } from "@/types/question";
-import { indexMainName, indexSubName, type IndexData, type IndexMain, type IndexRow, type QuestionPool } from "@/lib/questionIndex";
+import { indexMainName, indexSubName, rowInPool, type IndexData, type IndexMain, type IndexRow, type QuestionPool } from "@/lib/questionIndex";
+import { QUESTION_EDITING } from "@/lib/questionEditing";
 import { fixKey } from "@/lib/categoryFix";
 import { fetchQuestionsByIds } from "@/lib/fetchQuestionsByIds";
 import { optionOrder } from "@/lib/optionOrder";
@@ -50,6 +51,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
     (session?.user as unknown as { hasPaid?: boolean; role?: string } | undefined)?.hasPaid === true ||
     (session?.user as unknown as { role?: string } | undefined)?.role === "ADMIN";
   const isAdmin = (session?.user as unknown as { role?: string } | undefined)?.role === "ADMIN";
+  const canEdit = isAdmin && QUESTION_EDITING;
   // saving answers is a paid feature
   const canSave = isAuthed && fullAccess;
   const searchRef = useRef<HTMLInputElement>(null);
@@ -121,13 +123,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
   // session data is unknown until /api/auth/session resolves — don't flash
   // "locked" UI at paid users during that window
   const sessionPending = !session && sessionStatus === "loading";
-  // this page's pool: the hasAnswer bit in the index row decides answered vs unanswered.
-  // admin-answered (override) questions stay in the unanswered working set via the r[5] bit
-  // and are excluded from the answered pool (r[5]=1), so marking an answer does not move them.
-  const poolRows = useMemo(
-    () => (pool === "answered" ? index.rows.filter((r) => r[3] === 1 && r[5] === 0) : index.rows.filter((r) => r[3] === 0 || r[5] === 1)),
-    [index, pool]
-  );
+  const poolRows = useMemo(() => index.rows.filter((r) => rowInPool(r, pool)), [index, pool]);
   // category counts restricted to this pool, so dropdown labels stay honest
   const poolMainCounts = useMemo(() => {
     const m = new Map<string, number>();
@@ -281,8 +277,8 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
     mineOf(item) ? "mine" : effOf(item) === null ? "unanswered" : "answered";
 
   // row-level helpers (index rows): [id, mainIdx, subIdx, hasAnswer, isCase, adminAdded]
-  // r[5]=1 = admin added the answer where the file had none — counts as answered
-  // for progress (the question has an official answer now, it just stays listed here)
+  // r[5]=1 = a «Хариултгүй» bank question whose answer we added — counts as answered
+  // for progress (it has an official answer now, it just stays listed on this page)
   const statusOfRow = (r: IndexRow): "answered" | "unanswered" | "mine" => {
     if (r[3] === 1 && r[5] === 0) return "answered";
     if (isAuthed && typeof myDb[r[0]] === "number") return "mine";
@@ -486,7 +482,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
   const mySavedOf = (item: Question): number | null =>
     isAuthed && typeof myDb[item.id] === "number" ? (myDb[item.id] as number) : null;
 
-  // admin on the unanswered pool: clicking an option marks it as the official answer
+  // admin editing on the unanswered pool: clicking an option marks it as the official answer
   const markOfficial = async (item: Question, index: number) => {
     if (marking) return;
     if (typeof item.answer === "number" && item.answer === index) {
@@ -523,8 +519,8 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
     }
   };
 
-  // admin on the unanswered pool: undo a marking — PATCH answer:null so the
-  // question returns to the unanswered state (file writes stay best-effort)
+  // admin editing on the unanswered pool: undo a marking — PATCH answer:null so the
+  // question returns to the unanswered state
   const unmarkOfficial = async (item: Question) => {
     if (marking) return;
     setMarking(item.id);
@@ -558,7 +554,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
   };
 
   const onOptionClick = (item: Question, i: number) => {
-    if (isAdmin && pool === "unanswered") {
+    if (canEdit && pool === "unanswered") {
       void markOfficial(item, i);
       return;
     }
@@ -690,7 +686,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
     const pick = picked[item.id];
     const official = locked && typeof eff === "number" ? eff : null;
     const isUnansweredPool = pool === "unanswered";
-    const adminView = isAdmin && isUnansweredPool;
+    const adminView = canEdit && isUnansweredPool;
     const mark = st === "mine" ? "✓" : st === "answered" ? "●" : "○";
     // grid view (desktop, 2+ columns): the expanded question spans the full row,
     // other tiles repack around it via grid-auto-flow: dense
@@ -726,7 +722,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
 
             {adminView && (
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <p className="text-[10px] sm:text-[11px] text-amber-600 dark:text-amber-400">Админ: сонголт дээр дарахад зөв хариулт болж хадгалагдана — бүх хэрэглэгчид харагдана.</p>
+                <p className="text-[10px] sm:text-[11px] text-amber-600 dark:text-amber-400">Админ: сонголт дээр дарахад зөв хариулт болж JSON файлд хадгалагдана.</p>
                 {typeof item.answer === "number" && (
                   <button
                     onClick={() => unmarkOfficial(item)}
@@ -846,7 +842,7 @@ export default function BrowseClient({ index, initialItems, pool }: { index: Ind
                 onChange={(id, has) => setNotedIds((prev) => { const n = new Set(prev); if (has) n.add(id); else n.delete(id); return n; })}
               />
               <QuestionReport questionId={item.id} />
-              {isAdmin && (
+              {canEdit && (
                 <button
                   onClick={() => setEditItem(item)}
                   className="rounded-full border border-violet-200 px-3 py-1.5 text-[11px] sm:text-xs font-medium text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-400/10 min-h-[36px]"

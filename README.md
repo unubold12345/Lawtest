@@ -35,6 +35,7 @@ npm run dev               # http://localhost:3000
 
 ## Data
 - `data/questions.json` — асуултууд (JSON). `data/README.md` формат.
+- Асуулт, хариулт зөвхөн `data/` доторх JSON файлаас уншигдана; засварыг Neon-д хадгалахгүй.
 - `GET /api/questions?full=1` — бүх асуулт (түүх дэлгэрэнгүйд).
 
 ## Auth API

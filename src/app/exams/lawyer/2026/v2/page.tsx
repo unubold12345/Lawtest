@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { buildIndex } from "@/lib/questionIndexServer";
-import { refreshOverrides } from "@/lib/questionOverrides";
 import StudyClient from "@/components/StudyClient";
 
 export const revalidate = false;
@@ -12,8 +11,7 @@ export const metadata: Metadata = {
     "Шалгалтад бэлдэх сурах горим — асуулт бүрийн хариуг шууд шалгаж, алдсанаа давтаж бэхжүүлэх, явцаа хянах.",
 };
 
-export default async function V2Page() {
-  await refreshOverrides(true);
+export default function V2Page() {
   const index = buildIndex();
   if (index.total === 0) {
     return (

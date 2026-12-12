@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadQuestions } from "@/lib/questions";
 import { buildIndex } from "@/lib/questionIndexServer";
-import { refreshOverrides } from "@/lib/questionOverrides";
 import { requestAccessScope } from "@/lib/mobileAuth";
 import { canAccessCategory } from "@/lib/access";
 
@@ -28,7 +27,6 @@ export async function GET(req: Request) {
   // substitute this bank when a caller asks for a different edition.
   const editionId = sp.get("editionId") || "lawyer-2026";
   if (editionId !== "lawyer-2026") return NextResponse.json({ error: "Unknown question bank" }, { status: 404 });
-  await refreshOverrides();
   const data = loadQuestions();
 
   if (sp.get("index") === "1") {
