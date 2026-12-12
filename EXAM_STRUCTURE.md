@@ -8,6 +8,9 @@ Plans purchase one edition. Categories are subjects inside a bank, not products.
 - `/` and `/exams`: exam catalog.
 - `/exams/lawyer/2026`: existing question bank and dashboard.
 - Its `/browse`, `/browse/unanswered`, `/quiz`, `/v2`, `/history`, `/calendar`: existing tools.
+- Its `/cases`: the Bar Association's past case problems (2023–2026) with model solutions and
+  point breakdowns, read at build time from `content/cases/lawyer/` (see its README). Signed-in
+  members only, like the rest of the edition; not tied to a paid plan, as the cases are public.
 - `/plans`: plan catalog and ownership status.
 - `/plans/lawyer-2026-full`: 39,900 MNT checkout for lawyer 2026 only.
 - Accounts, profile, and administration remain platform-wide.
