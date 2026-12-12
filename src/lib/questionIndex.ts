@@ -4,11 +4,23 @@
 export type IndexSub = { name: string; count: number };
 export type IndexMain = { name: string; count: number; subs: IndexSub[] };
 // tuple form keeps the payload small: [id, mainIdx, subIdx, hasAnswer, isCase, adminAdded]
+// adminAdded = the question is from a «Хариултгүй» bank and we have added its answer
 export type IndexRow = [string, number, number, number, number, number];
 export type IndexData = { total: number; mains: IndexMain[]; allSubs: IndexSub[]; rows: IndexRow[] };
-// answered = has an official answer (file, or admin answer added where the file had none);
-// unanswered = still open (plus admin-answered questions from no-answer banks, which stay listed)
+// answered = the book gives the answer; unanswered = the «Хариултгүй» banks, plus any other
+// question that has no answer yet
 export type QuestionPool = "answered" | "unanswered";
+
+// The book prints these banks (folders "II. …" and "III. …") without an answer key. Their
+// questions stay on the unanswered page even though our answers are in the same JSON files.
+export function isOpenBank(mainName: string): boolean {
+  return mainName.startsWith("II.") || mainName.startsWith("III.");
+}
+
+export function rowInPool(row: IndexRow, pool: QuestionPool): boolean {
+  const answered = row[3] === 1 && row[5] === 0;
+  return pool === "answered" ? answered : !answered;
+}
 
 export function indexMainName(index: IndexData, row: IndexRow): string {
   return row[1] >= 0 ? index.mains[row[1]].name : "";

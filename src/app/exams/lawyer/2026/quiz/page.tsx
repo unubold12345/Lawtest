@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { buildIndex } from "@/lib/questionIndexServer";
-import { refreshOverrides } from "@/lib/questionOverrides";
 import QuizClient from "@/components/QuizClient";
 
 export const revalidate = false;
@@ -11,8 +10,7 @@ export const metadata: Metadata = {
   description: "Ангилал, сэдвээр шалгалт өгөх — сорилгын тоо, хугацааг өөрөө тохируулах.",
 };
 
-export default async function QuizPage() {
-  await refreshOverrides(true);
+export default function QuizPage() {
   const index = buildIndex();
   if (index.total === 0) {
     return (

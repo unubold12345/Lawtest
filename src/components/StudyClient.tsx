@@ -12,6 +12,7 @@ import { fetchQuestionsByIds } from "@/lib/fetchQuestionsByIds";
 import QuestionNote from "@/components/QuestionNote";
 import QuestionReport from "@/components/QuestionReport";
 import QuestionEditor from "@/components/QuestionEditor";
+import { QUESTION_EDITING } from "@/lib/questionEditing";
 import {
   readStudySession,
   writeStudySession,
@@ -206,7 +207,7 @@ export default function StudyClient({ index }: { index: IndexData }) {
   const fullAccess =
     (session?.user as unknown as { hasPaid?: boolean; role?: string } | undefined)?.hasPaid === true ||
     (session?.user as unknown as { role?: string } | undefined)?.role === "ADMIN";
-  const isAdmin = (session?.user as unknown as { role?: string } | undefined)?.role === "ADMIN";
+  const canEdit = QUESTION_EDITING && (session?.user as unknown as { role?: string } | undefined)?.role === "ADMIN";
   const collator = useMemo(() => new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }), []);
 
   // ── question cache (ids fetched on demand, same pattern as quiz/browse) ──
@@ -2238,7 +2239,7 @@ export default function StudyClient({ index }: { index: IndexData }) {
           <div className="mt-3 flex flex-wrap gap-1.5">
             <QuestionNote questionId={current.id} initialHas={notedIds.has(current.id)} onChange={notifyNote} />
             <QuestionReport questionId={current.id} />
-            {isAdmin && (
+            {canEdit && (
               <button
                 onClick={() => setEditQ(current)}
                 className="rounded-full border border-violet-200 px-3 py-1.5 text-[11px] sm:text-xs font-medium text-violet-700 hover:bg-violet-50 dark:border-violet-400/30 dark:text-violet-300 dark:hover:bg-violet-400/10 min-h-[36px]"
@@ -2392,7 +2393,7 @@ export default function StudyClient({ index }: { index: IndexData }) {
         )}
 
         {/* admin question fix — same editor as browse/admin */}
-        {isAdmin && editQ && (
+        {canEdit && editQ && (
           <QuestionEditor
             questionId={editQ.id}
             initial={editQ}

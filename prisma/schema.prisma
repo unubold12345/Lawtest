@@ -339,6 +339,8 @@ model PageView {
   @@index([userId, createdAt])
 }
 
+// No longer used: questions come only from the data/*.json files. The admin edits saved here
+// were copied into those files on 2026-12-12; the rows stay as a backup.
 model QuestionOverride {
   questionId  String   @id
   question    String?

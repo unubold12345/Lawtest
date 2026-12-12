@@ -5,6 +5,7 @@ import Link from "next/link";
 import { fetchQuestionsByIds } from "@/lib/fetchQuestionsByIds";
 import QuestionEditor, { AutoGrowTextarea } from "@/components/QuestionEditor";
 import { fixKey, pairFromRel } from "@/lib/categoryFix";
+import { QUESTION_EDITING } from "@/lib/questionEditing";
 import AdminSettingsPanel from "@/components/AdminSettingsPanel";
 import AdminQPayInvoices from "@/components/AdminQPayInvoices";
 
@@ -289,7 +290,7 @@ export default function AdminClient() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
   const [navOpen, setNavOpen] = useState(false);
-  const [reportQ, setReportQ] = useState<Record<string, string>>({});
+  const [reportQ, setReportQ] = useState<Record<string, { question: string; source?: string }>>({});
   const [editReport, setEditReport] = useState<ReportRow | null>(null);
   const [announcements, setAnnouncements] = useState<AnnouncementRow[]>([]);
   const [annBody, setAnnBody] = useState("");
@@ -416,10 +417,10 @@ export default function AdminClient() {
     let alive = true;
     (async () => {
       try {
-        const qs = await fetchQuestionsByIds(ids, { texts: true });
+        const qs = await fetchQuestionsByIds(ids);
         if (!alive) return;
-        const m: Record<string, string> = {};
-        for (const x of qs) m[x.id] = x.question;
+        const m: Record<string, { question: string; source?: string }> = {};
+        for (const x of qs) m[x.id] = { question: x.question, source: x.source };
         setReportQ(m);
       } catch { /* keep placeholders */ }
     })();
@@ -1045,11 +1046,14 @@ export default function AdminClient() {
                     <p className="mt-1.5 text-[13px] leading-snug break-words whitespace-pre-wrap">{r.message}</p>
                     <div className="mt-2 rounded-xl bg-zinc-50 px-3 py-2 dark:bg-white/5">
                       <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-400 dark:text-zinc-500">Сорилго</p>
-                      <p className="mt-0.5 text-[12px] leading-snug break-words">{reportQ[r.questionId] || "…"}</p>
+                      <p className="mt-0.5 text-[12px] leading-snug break-words">{reportQ[r.questionId]?.question || "…"}</p>
+                      {reportQ[r.questionId]?.source && <p className="mt-1 break-all font-mono text-[10px] text-zinc-400 dark:text-zinc-500">📄 {reportQ[r.questionId].source}</p>}
                     </div>
                     <p className="mt-1 text-[11px] text-zinc-500">{r.user?.phone || r.user?.name || r.user?.email} · {new Date(r.createdAt).toLocaleString("mn-MN")}</p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      <button onClick={() => setEditReport(r)} className="rounded-full border border-zinc-200 px-4 py-1.5 text-[11px] sm:text-xs min-h-[32px] hover:bg-zinc-50 dark:border-white/15 dark:hover:bg-white/5">✎ Сорилго засах</button>
+                      {QUESTION_EDITING && (
+                        <button onClick={() => setEditReport(r)} className="rounded-full border border-zinc-200 px-4 py-1.5 text-[11px] sm:text-xs min-h-[32px] hover:bg-zinc-50 dark:border-white/15 dark:hover:bg-white/5">✎ Сорилго засах</button>
+                      )}
                       {r.status === "OPEN" ? (
                         <button onClick={() => setReportStatus(r.id, "RESOLVED")} className="rounded-full bg-indigo-600 px-4 py-1.5 text-[11px] sm:text-xs text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500 dark:bg-gradient-to-r dark:from-indigo-500 dark:to-violet-500 dark:text-white dark:shadow-lg dark:shadow-indigo-950/40 dark:hover:from-indigo-400 dark:hover:to-violet-400 min-h-[32px]">Шийдэгдсэн болгох</button>
                       ) : (
@@ -1267,7 +1271,7 @@ export default function AdminClient() {
           report={editReport}
           onClose={() => setEditReport(null)}
           onSaved={(updated, resolved) => {
-            setReportQ((prev) => ({ ...prev, [updated.id]: updated.question }));
+            setReportQ((prev) => ({ ...prev, [updated.id]: { question: updated.question, source: updated.source } }));
             if (resolved) fetchReports(reportFilter, reports.length === 1 && reportsPage > 1 ? reportsPage - 1 : reportsPage);
           }}
         />

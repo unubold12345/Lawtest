@@ -50,7 +50,8 @@ export function AutoGrowTextarea({ value, onChange, disabled, className }: { val
   return <textarea ref={ref} rows={1} value={value} onChange={onChange} disabled={disabled} className={`block resize-none overflow-hidden ${className || ""}`} />;
 }
 
-// Shared admin question editor. `initial` prefills the form (browse page already has the
+// Shared admin question editor, rendered only where QUESTION_EDITING is on: it saves into the
+// data/*.json file and nowhere else. `initial` prefills the form (browse page already has the
 // question loaded); without it the question is fetched by id (admin reports flow). When
 // `report` is given, saving can also flip that report to RESOLVED.
 export default function QuestionEditor({
@@ -79,7 +80,6 @@ export default function QuestionEditor({
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
   const [resolvedOk, setResolvedOk] = useState(false);
-  const [persisted, setPersisted] = useState("");
   const initialRef = useRef(initial ?? null);
 
   useEffect(() => {
@@ -146,7 +146,6 @@ export default function QuestionEditor({
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(d.error || "Хадгалж чадсангүй"); setSaving(false); return; }
-      setPersisted(typeof d.persisted === "string" ? d.persisted : "");
       let resolved = false;
       if (report && resolve && report.status === "OPEN") {
         try {
@@ -183,11 +182,7 @@ export default function QuestionEditor({
             <div className="py-6 text-center">
               <p className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">✓ Хадгалагдлаа</p>
               {!!q.source && <p className="mt-1 break-all font-mono text-[10px] text-zinc-500">{q.source}</p>}
-              <p className="mt-1 text-xs text-zinc-500">
-                {persisted === "db"
-                  ? "Сервер дээр хадгалагдлаа — бүх хэрэглэгчид шууд харагдана. (Энэ орчинд файлд бичих боломжгүй.)"
-                  : "Сервер болон файлд хадгалагдлаа — бүх хэрэглэгчид шууд харагдана."}
-              </p>
+              <p className="mt-1 text-xs text-zinc-500">JSON файлд хадгалагдлаа — сайт дээр дараагийн шинэчлэлтээр (commit, deploy) гарна.</p>
               {report && report.status === "OPEN" && (
                 <p className="mt-1 text-xs text-zinc-500">{resolvedOk ? "Мэдээлэл «Шийдэгдсэн» боллоо." : "Мэдээллийн төлөвийг солиход алдаа гарлаа."}</p>
               )}

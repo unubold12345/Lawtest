@@ -1,11 +1,9 @@
 import { NextResponse } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin";
+import { QUESTION_EDITING } from "@/lib/questionEditing";
 import { clearQuestionsCache, loadQuestions } from "@/lib/questions";
-import { refreshOverrides } from "@/lib/questionOverrides";
-import { revalidateCatalogPages } from "@/lib/revalidateCatalog";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +18,12 @@ type EditBody = {
   lawRef?: unknown;
 };
 
-// PATCH /api/admin/questions — saves the edit to the DB (authoritative; visible to every user
-// within a couple of seconds, no deploy needed) and, when the FS is writable, also rewrites the
-// question in its data/*.json file. Read-only FS (Vercel) is fine: the file write is best-effort.
+// PATCH /api/admin/questions — rewrites the question in its data/*.json file, the only place
+// questions are stored. Works only under `next dev` (see questionEditing.ts).
 export async function PATCH(req: Request) {
+  if (!QUESTION_EDITING) {
+    return NextResponse.json({ error: "Сорилгыг сайт дээрээс засах боломжгүй — data/ хавтсын JSON файлд засна уу" }, { status: 403 });
+  }
   const gate = await requireAdmin();
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
@@ -83,51 +83,34 @@ export async function PATCH(req: Request) {
   if (Array.isArray(target.answer)) {
     return NextResponse.json({ error: "Олон зөв хариулттай сорилгыг энэ хэлбэрээр засах боломжгүй" }, { status: 400 });
   }
-  const fileHadAnswer = typeof target.answer === "number";
 
-  const updatedById = (gate.session.user as unknown as { id: string }).id;
-  const snapshot = { question, options, answer, explanation: explanation || null, lawRef: lawRef || null };
-  try {
-    await prisma.questionOverride.upsert({
-      where: { questionId: id },
-      create: { questionId: id, ...snapshot, updatedById },
-      update: { ...snapshot, updatedById },
-    });
-  } catch {
-    return NextResponse.json({ error: "Серверт хадгалж чадсангүй" }, { status: 500 });
+  target.question = question;
+  target.options = options;
+  if (explanation !== undefined) {
+    if (explanation) target.explanation = explanation;
+    else delete target.explanation;
+  }
+  if (lawRef !== undefined) {
+    if (lawRef) target.lawRef = lawRef;
+    else delete target.lawRef;
+  }
+  if (answer === null) delete target.answer;
+  else if ("answer" in target) target.answer = answer;
+  else {
+    // a first answer goes right after the options, like in the rest of the bank
+    arr[found.sourceIndex] = Object.fromEntries(
+      Object.entries(target).flatMap(([k, v]): [string, unknown][] => (k === "options" ? [[k, v], ["answer", answer]] : [[k, v]])),
+    );
   }
 
-  let fileUpdated = false;
   try {
-    target.question = question;
-    target.options = options;
-    if (answer === null || !fileHadAnswer) delete target.answer;
-    else target.answer = answer;
-    if (explanation !== undefined) {
-      if (explanation) target.explanation = explanation;
-      else delete target.explanation;
-    }
-    if (lawRef !== undefined) {
-      if (lawRef) target.lawRef = lawRef;
-      else delete target.lawRef;
-    }
     let out = JSON.stringify(arr, null, 2) + (trailingNewline ? "\n" : "");
     if (usesCRLF) out = out.replace(/\n/g, "\r\n");
     fs.writeFileSync(full, out, "utf8");
-    fileUpdated = true;
   } catch {
-    // read-only FS (production) — the DB row is the source of truth
+    return NextResponse.json({ error: "Файлд хадгалж чадсангүй" }, { status: 500 });
   }
-
   clearQuestionsCache();
-  await refreshOverrides(true);
-  revalidateCatalogPages();
 
-  return NextResponse.json({
-    ok: true,
-    id,
-    source: found.source,
-    index: found.sourceIndex,
-    persisted: fileUpdated ? "db+file" : "db",
-  });
+  return NextResponse.json({ ok: true, id, source: found.source, index: found.sourceIndex });
 }

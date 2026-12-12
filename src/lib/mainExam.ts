@@ -95,9 +95,9 @@ export function pickMainExamRows(rows: IndexRow[], index: IndexData): IndexRow[]
   const isSample = (r: IndexRow) => r[1] === sampleMain;
   const named = new Set([...MAIN_EXAM_FOCUS, ...MAIN_EXAM_TEN]);
 
-  // loadQuestions() merges overrides, so admin-answered questions carry a
-  // file-level answer bit too: the pure file pool is hasAnswer && !adminAdded,
-  // the unanswered-bank pool is adminAdded.
+  // Both pools have their answers in the JSON files. adminAdded marks the ones
+  // we answered in the «Хариултгүй» banks, so the book's own answered pool is
+  // hasAnswer && !adminAdded.
   const fileRows = rows.filter((r) => r[3] === 1 && r[5] === 0);
   const adminRows = rows.filter((r) => r[5] === 1);
   const out: IndexRow[] = [];

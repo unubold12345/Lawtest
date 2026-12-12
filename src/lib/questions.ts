@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Question, QuestionsLoadResult } from "@/types/question";
-import { applyOverrides, overridesStamp } from "@/lib/questionOverrides";
-
 import { LEGACY_EDITION_ID } from "@/lib/catalog";
 
 // This loader owns only the original 2026 bank.
@@ -83,26 +81,16 @@ function dataStamp(): string {
   return parts.join("|");
 }
 
-let cache: { stamp: string; result: QuestionsLoadResult; fileAnswered: Set<string> } | null = null;
+let cache: { stamp: string; result: QuestionsLoadResult } | null = null;
 
+// The files under data/ are the only source of questions and answers; nothing comes from the database.
 export function loadQuestions(): QuestionsLoadResult {
-  const stamp = `${dataStamp()}@@${overridesStamp()}`;
+  const stamp = dataStamp();
   if (cache && cache.stamp === stamp) return cache.result;
   const result = loadQuestionsUncached();
-  const fileAnswered = new Set<string>();
-  for (const q of result.questions) {
-    const a = q.answer;
-    if (typeof a === "number" || (Array.isArray(a) && a.length > 0)) fileAnswered.add(q.id);
-  }
-  result.questions = applyOverrides(result.questions).map((q) => ({ ...q, editionId: LEGACY_EDITION_ID }));
-  cache = { stamp, result, fileAnswered };
+  result.questions = result.questions.map((q) => ({ ...q, editionId: LEGACY_EDITION_ID }));
+  cache = { stamp, result };
   return result;
-}
-
-// Ids whose answer exists in the JSON data files (before DB overrides are merged).
-export function fileAnsweredIds(): Set<string> {
-  if (!cache) loadQuestions();
-  return cache!.fileAnswered;
 }
 
 // Called after a data file is edited so the next load re-reads from disk.
